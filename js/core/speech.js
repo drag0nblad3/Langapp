@@ -30,9 +30,10 @@ let turn = 0;
 function hash(str) { let h = 0; for (const ch of str) h = (h * 31 + ch.codePointAt(0)) | 0; return Math.abs(h); }
 export function ttsAvailable() { return 'speechSynthesis' in window; }
 
-export function speak(text, { rate = 0.9, who = null } = {}) {
+export function speak(text, { rate = 0.9, who = null, native = false } = {}) {
   if (!('speechSynthesis' in window) || !text) return Promise.resolve();
   speechSynthesis.cancel();
+  if (native) return speakNative(text, rate);
   return new Promise((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
@@ -54,6 +55,27 @@ export function speak(text, { rate = 0.9, who = null } = {}) {
     speechSynthesis.speak(u);
     // Some Android builds never fire onend.
     setTimeout(resolve, 1500 + text.length * 400 / rate);
+  });
+}
+
+// The learner's own language (English: the app's interface language), used to say
+// meanings aloud in hands-free listening.
+function speakNative(text, rate) {
+  return new Promise((resolve) => {
+    const tag = (navigator.language || '').toLowerCase().startsWith('en') ? navigator.language : 'en-US';
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = tag;
+    u.rate = Math.max(0.8, rate);
+    const all = speechSynthesis.getVoices().filter((x) => x.lang && x.lang.replace('_', '-').toLowerCase().startsWith('en'));
+    const norm = (x) => x.lang.replace('_', '-').toLowerCase();
+    const v = all.find((x) => norm(x) === tag.toLowerCase() && x.localService) || all.find((x) => x.localService) || all[0];
+    if (v) u.voice = v;
+    let done = false;
+    const end = () => { if (!done) { done = true; resolve(); } };
+    u.onend = end;
+    u.onerror = end;
+    speechSynthesis.speak(u);
+    setTimeout(end, 1500 + text.length * 120 / rate);
   });
 }
 

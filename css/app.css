@@ -336,6 +336,13 @@ b.good, b.ok, b.hard { padding: 1px 6px; border-radius: 6px; }
 .listen-opts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 16px; }
 .chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 14px; font: 500 .85rem var(--ui); cursor: pointer; }
 .chip.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.hf-now { display: flex; flex-direction: column; justify-content: center; min-height: 200px; }
+.hf-now .tl-big { margin: 8px 0; }
+.hf-en { font-size: 1.15rem; margin: 6px 0; }
+.hf-think { font-size: 2.4rem; color: var(--muted); margin: 8px 0; }
+.hf-think.small { font-size: 1.2rem; }
+.listen-controls .icon-btn:disabled { opacity: .35; }
+.hf-dark { position: fixed; inset: 0; z-index: 50; background: #000; border: none; color: #444; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 48px; font: 500 .85rem var(--ui); cursor: pointer; }
 .listen-list { list-style: none; padding: 0; margin: 0 0 12px; }
 .listen-list li button { width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--line); padding: 10px 4px; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
 .listen-list li.on button { color: var(--accent); font-weight: 600; }

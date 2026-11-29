@@ -1,5 +1,5 @@
 import * as S from './store.js';
-import { Rating, describeInterval as describeIntervalFor } from './srs.js';
+import { Rating, describeInterval as describeIntervalFor, recall } from './srs.js';
 import { speak as speakRaw, listen, record, similarity, languageVoices, setVoice, setMixVoices, setSpeechLang, recognitionAvailable, ttsAvailable } from './speech.js';
 import {
   initContent, PACK, LETTER_GROUPS, LETTER_BY_UNIT, CONFUSE, WORDS, WORD_BY_ID, GRAMMAR_BY_ID,
@@ -115,6 +115,7 @@ const routes = [
   [/^#\/settings$/, viewSettings, 'settings'],
   [/^#\/session$/, viewSession, null],
   [/^#\/practice$/, viewPractice, null],
+  [/^#\/listen$/, viewHandsFree, null],
   [/^#\/listen\/(\w+)$/, viewListen, null],
 ];
 
@@ -198,6 +199,7 @@ function viewToday() {
         : `<p class="done-msg">${icon('check', 18)} All caught up for today. ${S.forecastTomorrow()} reviews tomorrow.</p>
            ${moreButtons()}`}
       ${anything && canPractice ? `<a class="btn ghost wide more" href="#/practice">${icon('refresh', 18)} Extra practice</a>` : ''}
+      ${hfPool().length >= HF_MIN ? `<a class="btn ghost wide more" href="#/listen">${icon('ear', 18)} Listen hands-free</a>` : ''}
     </section>
 
     ${rec && wordsKnown >= 5 ? `<a class="card story-rec" href="#/read/${rec.story.id}">
@@ -984,6 +986,190 @@ function listenJump(d) {
 
 function releaseWake() { try { wakeLock?.release(); } catch (e) { /* ignore */ } wakeLock = null; }
 
+// ---------------------------------------------------------------- Hands-free listening
+// Passive review out loud: a word or sentence you already know, a pause to recall it,
+// then its meaning, on a loop until you stop. Nothing is graded, so it never changes
+// when cards are due.
+
+const HF_MIN = 3;
+const HF_GAPS = [2, 3, 5, 8];
+const HF_TIMERS = [0, 10, 20, 30, 60];
+const hf = { playing: false, token: 0, item: null, phase: '', played: new Set(), queue: [], count: 0, startedAt: 0, stopAt: 0, dark: false };
+let hfWake = null;
+
+function hfOpts() {
+  return {
+    first: 'tl', gap: 3, sentences: true, forms: true, echo: true, slow: false, timer: 0,
+    ...(cfg().handsFree || {}),
+  };
+}
+function setHf(k, v) { cfg().handsFree = { ...hfOpts(), [k]: v }; S.save(); }
+
+// Meanings are written for reading; make them read well aloud.
+const sayableEN = (en) => String(en || '').replace(/\s*\/\s*/g, ' or ').replace(/;/g, ',').replace(/[…~]/g, '');
+
+/** Everything you know well enough to review by ear: cards that have reached review. */
+function hfPool() {
+  const o = hfOpts();
+  const now = Date.now();
+  const out = [];
+  const seen = new Set();
+  for (const c of Object.values(S.state.cards)) {
+    if (c.state !== 'review') continue;
+    const k = c.id[0];
+    if (k === 'r') {
+      const w = WORD_BY_ID[c.id.slice(2)];
+      if (w) out.push({ key: c.id, kind: 'word', text: w.plain, segments: w.segments, en: w.en, r: recall(c, now) });
+    } else if (k === 'c' && o.forms) {
+      const { w, f } = conjParts(c.id);
+      if (w && f) out.push({ key: c.id, kind: 'form', text: f.plain, segments: parseRuby(f.key).segments, en: f.gloss, from: w, r: recall(c, now) });
+    } else if ((k === 's' || k === 'l' || k === 'b') && o.sentences) {
+      const [, sid, li] = c.id.split(':');
+      const line = STORY_BY_ID[sid]?.parsed[+li];
+      const key = `line:${sid}:${li}`;
+      if (!line || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ key, kind: 'line', text: line.text, tokens: line.tokens, en: line.en, who: line.who || sid, r: recall(c, now) });
+    }
+  }
+  return out;
+}
+
+/** Next item: the weakest things you haven't heard yet this sitting, in a shuffled batch. */
+function hfNext() {
+  if (!hf.queue.length) {
+    const pool = hfPool();
+    let fresh = pool.filter((x) => !hf.played.has(x.key));
+    if (!fresh.length) { hf.played.clear(); fresh = pool.filter((x) => x.key !== hf.item?.key); if (!fresh.length) fresh = pool; }
+    const batch = fresh.sort((a, b) => a.r - b.r).slice(0, 20);
+    for (let i = batch.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [batch[i], batch[j]] = [batch[j], batch[i]]; }
+    hf.queue = batch;
+  }
+  const item = hf.queue.shift() || null;
+  if (item) hf.played.add(item.key);
+  return item;
+}
+
+function viewHandsFree() {
+  hf.dark = false;
+  renderHandsFree();
+  const onVis = async () => { if (!document.hidden && hf.playing && !hfWake) { try { hfWake = await navigator.wakeLock?.request('screen'); } catch (e) { /* not allowed */ } } };
+  document.addEventListener('visibilitychange', onVis);
+  return () => { document.removeEventListener('visibilitychange', onVis); hfStop(); };
+}
+
+function hfItemHTML(it) {
+  if (!it) return '';
+  const tl = it.kind === 'line' ? `<p class="sentence tl">${lineHTML(it.tokens)}</p>` : `<p class="tl tl-big">${rubyHTML(it.segments)}</p>`;
+  const o = hfOpts();
+  const showTL = o.first === 'tl' || hf.phase !== 'prompt';
+  const showEN = o.first === 'en' || hf.phase !== 'prompt';
+  return `${showTL ? tl : '<p class="hf-think">?</p>'}
+    ${showEN ? `<p class="hf-en">${esc(it.en)}</p>` : '<p class="hf-think small">…</p>'}
+    ${it.kind === 'form' ? `<p class="muted small">a form of ${wordHTML(it.from)}</p>` : ''}`;
+}
+
+function renderHandsFree() {
+  if (location.hash !== '#/listen') return;
+  const o = hfOpts();
+  const n = hfPool().length;
+  const blocked = quiet();
+  const mins = hf.startedAt ? Math.floor((Date.now() - hf.startedAt) / 60000) : 0;
+  const lang = esc(PACK.name);
+  app.innerHTML = `
+    <div class="listen hands-free">
+      <header class="top reader-top">
+        <a class="icon-btn" href="#/today" aria-label="Back">${icon('back')}</a>
+        <div class="grow"><p class="eyebrow">Hands-free</p><h1>Listen and recall</h1></div>
+      </header>
+      ${blocked ? `<section class="card">
+        <p>${cfg().quiet ? 'Quiet mode is on, so nothing will play.' : 'This browser has no speech output.'}</p>
+        ${cfg().quiet ? `<button class="btn primary" data-action="quiet">${icon('sound', 16)} Turn sound on</button>` : ''}
+      </section>` : ''}
+      ${n < HF_MIN ? `<section class="card"><p>Nothing to play yet. Words and sentences show up here once they reach review (after you have seen them a couple of times on different days).</p></section>` : `
+      <section class="card listen-now hf-now">
+        ${hf.item ? hfItemHTML(hf.item) : `<p class="muted">${n} things you know, weakest first. You hear ${o.first === 'tl' ? `the ${lang}, then a pause to recall the meaning, then the English` : `the English, then a pause to say it in ${lang}, then the ${lang}`}. It keeps going until you stop it.</p>`}
+        ${hf.count ? `<p class="muted small">${hf.count} heard${mins ? ` · ${mins} min` : ''}${hf.stopAt ? ` · stops in ${Math.max(0, Math.ceil((hf.stopAt - Date.now()) / 60000))} min` : ''}</p>` : ''}
+      </section>
+      <div class="listen-controls">
+        <button class="icon-btn" data-action="hfdark" aria-label="Darken screen" title="Darken screen" ${hf.playing ? '' : 'disabled'}>${icon('eye', 22)}</button>
+        <button class="play-big" data-action="hfplay" aria-label="${hf.playing ? 'Stop' : 'Start'}" ${blocked ? 'disabled' : ''}>${icon(hf.playing ? 'stop' : 'play', 34)}</button>
+        <button class="icon-btn" data-action="hfskip" aria-label="Skip" ${hf.playing ? '' : 'disabled'}>${icon('next', 22)}</button>
+      </div>
+      <div class="listen-opts">
+        <button class="chip on" data-action="hffirst">${o.first === 'tl' ? `${lang} first` : 'English first'}</button>
+        <button class="chip on" data-action="hfgap">Pause ${o.gap}s</button>
+        <button class="chip ${o.sentences ? 'on' : ''}" data-action="hftoggle" data-k="sentences">Sentences</button>
+        <button class="chip ${o.forms ? 'on' : ''}" data-action="hftoggle" data-k="forms">Verb forms</button>
+        <button class="chip ${o.echo ? 'on' : ''}" data-action="hftoggle" data-k="echo">Say it again</button>
+        <button class="chip ${o.slow ? 'on' : ''}" data-action="hftoggle" data-k="slow">Slow</button>
+        <button class="chip ${o.timer ? 'on' : ''}" data-action="hftimer">${o.timer ? `Stop after ${o.timer} min` : 'No timer'}</button>
+      </div>
+      <p class="muted small">Only things you have already learned play here, and nothing is graded, so your review schedule doesn't change. The screen stays on while it plays: tap the eye to black it out, and tap again to bring it back. If the phone locks, it may pause until you open it again.</p>`}
+      ${hf.dark ? `<button class="hf-dark" data-action="hfdark" aria-label="Show controls"><span>Playing · tap to show</span></button>` : ''}
+    </div>`;
+}
+
+const hfWait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function hfPlay() {
+  if (quiet() || hfPool().length < HF_MIN) return;
+  const my = ++hf.token;
+  hf.playing = true;
+  hf.startedAt ||= Date.now();
+  const timer = hfOpts().timer;
+  hf.stopAt = timer ? Date.now() + timer * 60000 : 0;
+  try { hfWake = await navigator.wakeLock?.request('screen'); } catch (e) { /* not allowed */ }
+  const live = () => my === hf.token;
+  while (live()) {
+    if (hf.stopAt && Date.now() >= hf.stopAt) { hfStop(); toast('Timer done'); return; }
+    const it = hfNext();
+    if (!it) { hfStop(); return; }
+    const o = hfOpts();
+    const rate = o.slow ? Math.min(0.65, cfg().rate) : cfg().rate;
+    const tl = () => speak(it.text, { rate, who: it.who });
+    const en = () => speak(sayableEN(it.en), { rate: 1, native: true });
+    hf.item = it;
+    hf.phase = 'prompt';
+    renderHandsFree();
+    await (o.first === 'tl' ? tl() : en());
+    if (!live()) return;
+    await hfWait(o.gap * 1000 + (it.kind === 'line' ? 1000 : 0));
+    if (!live()) return;
+    hf.phase = 'answer';
+    renderHandsFree();
+    await (o.first === 'tl' ? en() : tl());
+    if (!live()) return;
+    if (o.echo) {
+      await hfWait(700);
+      if (!live()) return;
+      await tl();
+      if (!live()) return;
+    }
+    hf.count += 1;
+    renderHandsFree();
+    await hfWait(1600);
+  }
+}
+
+function hfStop() {
+  hf.token++;
+  hf.playing = false;
+  hf.dark = false;
+  hf.stopAt = 0;
+  window.speechSynthesis?.cancel?.();
+  try { hfWake?.release(); } catch (e) { /* ignore */ }
+  hfWake = null;
+  renderHandsFree();
+}
+
+function hfSkip() {
+  if (!hf.playing) return;
+  hf.token++;
+  window.speechSynthesis?.cancel?.();
+  hfPlay();
+}
+
 // --- grammar drill (fill the gap: pick the right form)
 
 function blankLineHTML(tokens, fill = null) {
@@ -1359,6 +1545,7 @@ function viewSettings() {
       <p><b>Many ways in:</b> once you know a word, you also hear it without seeing it, and once you've read a story, you build its sentences from their words. Each review shows the word in a different sentence.</p>
       <p><b>Comprehensible input:</b> stories show how much you already know. Read ones at 90% or more, and save sentences you like as cards.</p>
       <p><b>Speaking:</b> shadow lines in the reader, record yourself, and use the mic check.</p>
+      <p><b>Hands-free:</b> on Today, "Listen hands-free" plays words and sentences you already know, with a pause to recall each one before the meaning. Good for walks and chores. It doesn't grade anything, so your schedule stays the same.</p>
       <p><b>No sound?</b> Turn on quiet mode. Keep typing answers, read stories with the English hidden, say lines in your head, and catch up with listening mode later.</p>
     </section>`;
 }
@@ -1476,6 +1663,19 @@ const actions = {
     const b = $('.quiet-btn');
     if (b) { b.innerHTML = icon(cfg().quiet ? 'mute' : 'sound', 18); b.title = cfg().quiet ? 'Quiet mode is on' : 'Quiet mode'; }
     if (location.hash.startsWith('#/listen/')) renderListen();
+    if (location.hash === '#/listen') { if (cfg().quiet) hfStop(); else renderHandsFree(); }
+  },
+  hfplay: () => (hf.playing ? hfStop() : hfPlay()),
+  hfskip: () => hfSkip(),
+  hfdark: () => { hf.dark = !hf.dark; renderHandsFree(); },
+  hffirst: () => { setHf('first', hfOpts().first === 'tl' ? 'en' : 'tl'); renderHandsFree(); },
+  hfgap: () => { const g = hfOpts().gap; setHf('gap', HF_GAPS[(HF_GAPS.indexOf(g) + 1) % HF_GAPS.length]); renderHandsFree(); },
+  hftoggle: (el) => { setHf(el.dataset.k, !hfOpts()[el.dataset.k]); hf.queue = []; renderHandsFree(); },
+  hftimer: () => {
+    const t = HF_TIMERS[(HF_TIMERS.indexOf(hfOpts().timer) + 1) % HF_TIMERS.length];
+    setHf('timer', t);
+    if (hf.playing) hf.stopAt = t ? Date.now() + t * 60000 : 0;
+    renderHandsFree();
   },
   lmplay: () => (listenState.playing ? listenPause() : listenPlay()),
   lmprev: () => listenJump(-1),
