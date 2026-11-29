@@ -18,9 +18,19 @@ if ('speechSynthesis' in window) {
 
 export function languageVoices() { loadVoices(); return voices; }
 export function setVoice(name) { chosen = name; }
+
+// Hearing several speakers helps you understand new voices (high-variability
+// listening). With mixing on, each utterance uses one of the installed voices,
+// or, when there is only one, a slightly different pitch. A speaker name always
+// gets the same voice, so a dialogue keeps its cast.
+let mix = false;
+export function setMixVoices(on) { mix = !!on; }
+const PITCHES = [1, 0.85, 1.15];
+let turn = 0;
+function hash(str) { let h = 0; for (const ch of str) h = (h * 31 + ch.codePointAt(0)) | 0; return Math.abs(h); }
 export function ttsAvailable() { return 'speechSynthesis' in window; }
 
-export function speak(text, { rate = 0.9 } = {}) {
+export function speak(text, { rate = 0.9, who = null } = {}) {
   if (!('speechSynthesis' in window) || !text) return Promise.resolve();
   speechSynthesis.cancel();
   return new Promise((resolve) => {
@@ -31,7 +41,14 @@ export function speak(text, { rate = 0.9 } = {}) {
     const exact = (x) => x.lang.replace('_', '-').toLowerCase() === lang.toLowerCase();
     const v = voices.find((x) => x.name === chosen) || voices.find((x) => exact(x) && x.localService)
       || voices.find(exact) || voices.find((x) => x.localService) || voices[0];
-    if (v) u.voice = v;
+    // Network voices fail offline, so only mix voices installed on the phone.
+    const local = voices.filter((x) => x.localService);
+    if (mix && local.length > 1) {
+      u.voice = local[who ? hash(who) % local.length : turn++ % local.length];
+    } else {
+      if (v) u.voice = v;
+      if (mix) u.pitch = PITCHES[who ? hash(who) % PITCHES.length : turn++ % PITCHES.length];
+    }
     u.onend = resolve;
     u.onerror = resolve;
     speechSynthesis.speak(u);

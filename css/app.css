@@ -341,3 +341,13 @@ b.good, b.ok, b.hard { padding: 1px 6px; border-radius: 6px; }
 .listen-list li.on button { color: var(--accent); font-weight: 600; }
 .center { text-align: center; justify-content: center; }
 .field small.muted { display: block; font-weight: 400; font-size: .78rem; }
+
+/* build the sentence */
+.build { width: 100%; }
+.build-answer { min-height: 64px; width: 100%; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-content: flex-start; padding: 10px; margin-top: 10px; border-bottom: 2px solid var(--line); }
+.build-tiles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+.btn.tile { min-height: 44px; padding: 6px 12px; font-size: 1.1rem; font-family: var(--tl); }
+.btn.tile.placed { background: var(--accent-soft); border-color: transparent; }
+.btn.tile.used { visibility: hidden; }
+.retry { margin-top: 12px; }
+.word-row.leech .tl { color: var(--bad); }
