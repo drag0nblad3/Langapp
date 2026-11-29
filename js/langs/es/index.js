@@ -20,6 +20,32 @@ export default {
   punctuation: /^[.,!?¡¿;:…"«»—-]+$/,
   letters: null, // Latin alphabet: no letter stage, words unlock from day one
 
+  /**
+   * Which grammar lesson teaches a verb form, so its conjugation card waits for that
+   * lesson. Returns a lesson id, null when no lesson covers it (the card then waits
+   * until you have read the form in a story), or false for forms not worth drilling.
+   */
+  formLesson(word, form, gloss) {
+    const f = form.plain.toLowerCase();
+    const g = gloss.toLowerCase();
+    const inf = word.plain.toLowerCase().replace(/se$/, '');
+    if (f.startsWith(inf) && /^(lo|la|los|las|me|te|se|nos)$/.test(f.slice(inf.length))) return null; // devolverlo, rendirme: no lesson yet
+    if (word.id === 'haber' && !/will/.test(g)) return 'present-perfect';
+    if (/participle/.test(g)) return 'present-perfect';
+    if (/\bwill\b/.test(g)) return 'future';
+    if (/\bshould\b/.test(g) && /ías$/.test(f)) return 'deberias';
+    if (/\bwould\b|\bcould you\b|i could/.test(g)) return 'conditional';
+    if (/command|!|\(don't\)/.test(g)) return 'commands';
+    if (/(ando|iendo|yendo)$/.test(f) && /ing\b/.test(g)) return 'estar-ando';
+    if (/^\(/.test(g)) return 'reflexive'; // (I) get up
+    if (/used to|imperfect|were dancing/.test(g) || /(aba|aban|ábamos|ía|ían|íamos)$/.test(f) || /^(era|eras|éramos|eran)$/.test(f)) return 'imperfect';
+    // The simple past, unless the form is also the present ("we take; we took").
+    const pastFirst = /^(i |you |he |she |he\/she |she\/he |it |we |they )?(was|were|went|ate|drank|saw|gave|said|told|began|swam|tried|called|came|learned|understood|met|showed|lost|found|travelled|liked|took)\b/;
+    if (/(é|í|ó|ió|aste|iste|aron|ieron)$/.test(f) && !/^(sé|está|estás|ré)$/.test(f) || pastFirst.test(g)) return 'preterite';
+    if (word.id === 'gustar' || word.id === 'encantar') return 'gustar';
+    return 'present';
+  },
+
   input: {
     placeholder: 'escribe en español',
     hint: (w) => `Type it in Spanish.${ARTICLE.test(w.reading) ? ' Include el/la.' : ''} Accents are optional, but try them.`,

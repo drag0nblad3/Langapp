@@ -1,6 +1,6 @@
 // Saved progress (on this device) and the daily study queue.
 import { newCard, review, recall, dayKey, Rating, MIN } from './srs.js';
-import { LETTERS, WORDS, WORD_BY_ID, STORY_LIST, STORY_BY_ID, LESSON_LIST, LESSON_BY_ID, GLYPHS, GLYPH_BY_CHAR, wordUnits, drillForms } from './content.js';
+import { LETTERS, WORDS, WORD_BY_ID, STORY_LIST, STORY_BY_ID, LESSON_LIST, LESSON_BY_ID, GLYPHS, GLYPH_BY_CHAR, wordUnits, drillForms, formStories } from './content.js';
 
 // Progress is saved per language: hibi-ja, hibi-es, …
 let KEY = null;
@@ -204,9 +204,34 @@ function buildReady(line) {
   return line.tokens.every((t) => t.kind !== 'word' || state.cards[recogId(t.id)]?.state === 'review');
 }
 
+/**
+ * A conjugated form is taught once you have done the grammar lesson for it, or, when
+ * no lesson covers it, once you have read a story that uses it. Only then is it quizzed.
+ */
+export function formTaught(word, f) {
+  if (f.lessons) return f.lessons.some(lessonDone);
+  return formStories(word.id, f.plain).some((sid) => state.stories[sid]);
+}
+
+/** Conjugation cards from before this rule, for forms not taught yet, wait until they are.
+ *  Ones you already answer well (in review) are kept. */
+function dropUntaughtForms() {
+  let changed = false;
+  for (const c of Object.values(state.cards)) {
+    if (!c.id.startsWith('c:') || c.state === 'review') continue;
+    const [, wid, ...rest] = c.id.split(':');
+    const w = WORD_BY_ID[wid];
+    const f = w && drillForms(w).find((x) => x.plain === rest.join(':'));
+    if (f && formTaught(w, f)) continue;
+    delete state.cards[c.id];
+    changed = true;
+  }
+  return changed;
+}
+
 export function addDailyExtras() {
   const d = today();
-  let changed = false;
+  let changed = dropUntaughtForms();
   for (const c of Object.values(state.cards)) {
     if ((d.listenAdded || 0) >= LISTEN_PER_DAY) break;
     if (!c.id.startsWith('s:') || c.state !== 'review') continue;
@@ -222,8 +247,8 @@ export function addDailyExtras() {
     if (state.cards[recogId(w.id)]?.state !== 'review') continue;
     for (const f of drillForms(w)) {
       const cid = conjId(w.id, f.plain);
-      if (state.cards[cid]) continue;
-      introduce(cid, { countNew: false });
+      if (state.cards[cid] || !formTaught(w, f)) continue;
+      introduce(cid, { countNew: false }).teachForm = true; // shown once before it is asked
       d.conjAdded = (d.conjAdded || 0) + 1;
       changed = true;
       break; // one form per word per day, so a verb's forms are spread out

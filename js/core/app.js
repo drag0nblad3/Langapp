@@ -300,6 +300,7 @@ function nextInSession() {
 function showCard(c) {
   const kind = S.cardKind(c.id);
   if (c.reteach && !session.practice) return showReteach(c);
+  if (c.teachForm && kind === 'conjugate' && !session.practice) return showFormTeach(c);
   if (kind === 'hear') return showHear(c);
   if (kind === 'build') return showBuild(c);
   if (kind === 'letter') return showLetter(c);
@@ -820,6 +821,28 @@ function conjParts(id) {
   return { w, f };
 }
 
+// First time a form comes up: show it, with the lesson it belongs to and a sentence, then ask.
+function showFormTeach(c) {
+  const { w, f } = conjParts(c.id);
+  if (!f) { delete S.state.cards[c.id]; S.save(); return nextInSession(); }
+  const ex = formExample(w.id, f.plain);
+  const lesson = f.lessons && LESSON_BY_ID[f.lessons.find(S.lessonDone) || f.lessons[0]];
+  sessionFrame(`
+    <div class="teach">
+      <p class="badge">New form</p>
+      <p class="conj-from">${wordHTML(w)} <span class="muted small">${esc(w.en)}</span></p>
+      <button class="word-big" data-action="say" data-text="${esc(f.plain)}"><span class="tl tl-big">${rubyHTML(f.segments, true)}</span></button>
+      ${romanHTML(f.reading)}
+      <p class="meaning">${esc(f.gloss)}</p>
+      ${lesson ? `<p class="muted small">From the lesson <b>${titleHTML(lesson.title)}</b></p>` : ''}
+      ${ex ? exampleHTML(ex) : ''}
+      <p class="muted small">Next you'll type it from the meaning.</p>
+    </div>
+    <div class="actions"><button class="btn primary big" data-default data-action="formtaught" data-id="${esc(c.id)}">Got it, test me</button></div>
+  `, { label: 'Conjugation · new' });
+  if (cfg().autoplay) speak(f.plain, { rate: cfg().rate });
+}
+
 function showConj(c) {
   const { w, f } = conjParts(c.id);
   if (!f) { delete S.state.cards[c.id]; S.save(); return nextInSession(); }
@@ -1046,7 +1069,7 @@ function viewGrammar() {
   const next = S.nextLesson();
   app.innerHTML = `
     <header class="top"><div><p class="eyebrow">Short lessons</p><h1>Grammar</h1></div></header>
-    <p class="muted lead">Each lesson explains one point with examples. A lesson opens up once you know half the words of the story it goes with. Finish it, and its fill-in-the-blank cards join your daily reviews.</p>
+    <p class="muted lead">Each lesson explains one point with examples. A lesson opens up once you know half the words of the story it goes with. Finish it, and its fill-in-the-blank cards join your daily reviews. Verb forms it teaches start showing up as conjugation cards too, never before.</p>
     <div class="list">
       ${LESSON_LIST.map((l, i) => {
         const done = S.lessonDone(l.id);
@@ -1420,6 +1443,12 @@ const actions = {
   },
   reveal: (el) => reveal(el.dataset.id),
   retaught: (el) => showCard(S.state.cards[el.dataset.id]),
+  formtaught: (el) => {
+    const c = S.state.cards[el.dataset.id];
+    delete c.teachForm;
+    S.save();
+    showCard(c);
+  },
   buildpick: (el) => { build.picked.push(+el.dataset.i); renderBuild(); },
   buildundo: (el) => { build.picked.splice(+el.dataset.k, 1); renderBuild(); },
   buildcheck: () => checkBuild(),

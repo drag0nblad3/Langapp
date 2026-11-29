@@ -142,6 +142,17 @@ if (C.GLYPHS.length && pack.rubyBase) {
   for (const w of C.WORDS) for (const ch of w.plain) if (base.test(ch) && !C.GLYPH_BY_CHAR[ch]) missing.add(ch);
   if (missing.size) warn(`Kanji used in words but without a kanji card: ${[...missing].join(' ')}`);
 }
+// Every form a lesson is said to teach must point at a real lesson.
+if (pack.formLesson) {
+  const lessonIds = new Set(C.LESSON_LIST.map((l) => l.id));
+  for (const w of C.WORDS) {
+    if (!(pack.conjugates || ['verb']).includes(w.pos)) continue;
+    for (const [key, gloss] of Object.entries(w.forms || {})) {
+      const l = pack.formLesson(w, C.parseRuby(key), gloss || '');
+      for (const id of [].concat(l || [])) if (!lessonIds.has(id)) err(`formLesson sends "${w.id}" form "${key}" to lesson "${id}", which doesn't exist`);
+    }
+  }
+}
 for (const w of C.WORDS) {
   const seen = new Set();
   for (const f of C.drillForms(w)) {
