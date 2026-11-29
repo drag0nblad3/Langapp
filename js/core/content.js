@@ -175,6 +175,7 @@ export function initContent(pack) {
 
   EXAMPLE = {};
   FORM_EXAMPLE = {};
+  FORM_STORIES = {};
   for (const s of STORY_LIST) {
     s.parsed.forEach((l, i) => {
       for (const t of l.tokens) {
@@ -183,6 +184,7 @@ export function initContent(pack) {
         if (!list.some((e) => e.story === s.id && e.line === i)) list.push({ story: s.id, line: i });
         const fk = `${t.id}:${t.form || ''}`;
         if (t.form && !FORM_EXAMPLE[fk]) FORM_EXAMPLE[fk] = { story: s.id, line: i };
+        if (t.form && !(FORM_STORIES[fk] ||= []).includes(s.id)) FORM_STORIES[fk].push(s.id);
       }
     });
   }
@@ -193,6 +195,7 @@ export function initContent(pack) {
 }
 
 let FORM_EXAMPLE = {};
+let FORM_STORIES = {};
 
 /** A story sentence that uses this exact form of a word. */
 export function formExample(wordId, form) {
@@ -207,7 +210,25 @@ export function formExample(wordId, form) {
 export function drillForms(word) {
   if (!(PACK.conjugates || ['verb']).includes(word.pos)) return [];
   return Object.entries(word.forms || {}).map(([key, gloss]) => ({ key, gloss, ...parseRuby(key) }))
-    .filter((f) => f.gloss && f.plain !== word.plain && f.reading !== word.reading);
+    .filter((f) => f.gloss && f.plain !== word.plain && f.reading !== word.reading)
+    .map((f) => ({ ...f, lessons: formLessons(word, f) }))
+    .filter((f) => f.lessons !== false);
+}
+
+/**
+ * The grammar lessons that teach a form (any one is enough), asked of the language
+ * pack. null: no lesson covers it. false: not worth a card of its own.
+ */
+function formLessons(word, f) {
+  const l = PACK.formLesson ? PACK.formLesson(word, f, f.gloss) : null;
+  if (l === false) return false;
+  const ids = [].concat(l || []).filter((id) => LESSON_BY_ID[id]);
+  return ids.length ? ids : null;
+}
+
+/** Ids of the stories that use this exact form of a word. */
+export function formStories(wordId, form) {
+  return FORM_STORIES[`${wordId}:${form}`] || [];
 }
 
 /** First story sentence containing a word, for context on flashcards. */
