@@ -107,6 +107,7 @@ const studying = () => /^#\/(session|practice|read\/|grammar\/)/.test(location.h
 
 const routes = [
   [/^#\/?$|^#\/today$/, viewToday, 'today'],
+  [/^#\/known\/(letters|glyphs|words|sentences)$/, viewKnown, 'today'],
   [/^#\/read$/, viewStories, 'read'],
   [/^#\/read\/(\w+)$/, viewReader, 'read'],
   [/^#\/grammar$/, viewGrammar, 'grammar'],
@@ -160,6 +161,7 @@ function viewToday() {
   const lettersTotal = Object.keys(LETTER_BY_UNIT).length;
   const wordsKnown = WORDS.filter((w) => S.isLearnedWord(w.id)).length;
   const sentences = Object.keys(S.state.cards).filter((id) => id.startsWith('s:')).length;
+  const glyphsKnown = GLYPHS.filter((g) => S.state.cards[S.glyphId(g.char)]).length;
   const rec = S.recommendedStory();
   const fresh = !Object.keys(S.state.cards).length;
   const anything = pending + newLeft > 0;
@@ -230,9 +232,10 @@ function viewToday() {
     })()}
 
     <section class="stats">
-      ${lettersTotal ? `<div class="stat"><b>${lettersKnown}<small>/${lettersTotal}</small></b><span>${esc(PACK.letters.name)}</span></div>` : ''}
-      <div class="stat"><b>${wordsKnown}<small>/${WORDS.length}</small></b><span>words</span></div>
-      <div class="stat"><b>${sentences}</b><span>sentences saved</span></div>
+      ${lettersTotal ? `<a class="stat" href="#/known/letters"><b>${lettersKnown}<small>/${lettersTotal}</small></b><span>${esc(PACK.letters.name)}</span></a>` : ''}
+      ${glyphsKnown ? `<a class="stat" href="#/known/glyphs"><b>${glyphsKnown}<small>/${GLYPHS.length}</small></b><span>${esc(PACK.glyphs.name)}</span></a>` : ''}
+      <a class="stat" href="#/known/words"><b>${wordsKnown}<small>/${WORDS.length}</small></b><span>words</span></a>
+      <a class="stat" href="#/known/sentences"><b>${sentences}</b><span>sentences saved</span></a>
     </section>
 
     ${installPrompt ? `<button class="btn ghost wide" data-action="install">Install Hibi on your home screen</button>` : ''}
@@ -243,6 +246,74 @@ function coverageBadge(c) {
   const p = Math.round(c * 100);
   const cls = p >= 90 ? 'good' : p >= 70 ? 'ok' : 'hard';
   return `<span class="cov ${cls}" title="Words you know">${p}%<small>known</small></span>`;
+}
+
+// ---------------------------------------------------------------- Known items (browse)
+// A read-only grid of everything started in one deck, opened from the Today counts.
+// Tapping plays the item; it never grades or reschedules anything.
+
+const knownOpts = { sort: 'newest', hideEN: false };
+
+function knownItems(kind) {
+  const cards = S.state.cards;
+  const ids = Object.keys(cards); // insertion order = the order things were started
+  const pick = (prefix) => ids.filter((id) => id.startsWith(prefix)).map((id) => ({ id, card: cards[id], key: id.slice(prefix.length) }));
+  if (kind === 'letters') return pick('k:').filter((x) => LETTER_BY_UNIT[x.key]).map((x) => ({ ...x, item: LETTER_BY_UNIT[x.key] }));
+  if (kind === 'glyphs') return pick('h:').filter((x) => GLYPH_BY_CHAR[x.key]).map((x) => ({ ...x, item: GLYPH_BY_CHAR[x.key] }));
+  if (kind === 'words') return pick('r:').filter((x) => WORD_BY_ID[x.key]).map((x) => ({ ...x, item: WORD_BY_ID[x.key] }));
+  return pick('s:').map((x) => {
+    const [story, line] = [x.key.slice(0, x.key.lastIndexOf(':')), +x.key.slice(x.key.lastIndexOf(':') + 1)];
+    const l = STORY_BY_ID[story]?.parsed[line];
+    return l ? { ...x, item: l, story, line } : null;
+  }).filter(Boolean);
+}
+
+function viewKnown(kind) {
+  if (kind === 'glyphs' && !GLYPHS.length) { location.hash = '#/today'; return; }
+  if (kind === 'letters' && !PACK.letters) { location.hash = '#/today'; return; }
+  const title = { letters: cap(PACK.letters?.name || 'letters'), glyphs: cap(PACK.glyphs?.name || ''), words: 'Words', sentences: 'Saved sentences' }[kind];
+  let items = knownItems(kind);
+  const now = Date.now();
+  if (knownOpts.sort === 'weakest') {
+    // learning cards first, then by how likely you are to remember right now
+    const score = (c) => (c.state === 'review' ? recall(c, now) : -1 + (c.step || 0) * 0.01);
+    items = items.map((x, i) => ({ ...x, i, sc: score(x.card) })).sort((a, b) => a.sc - b.sc || a.i - b.i);
+  } else items = items.reverse();
+
+  const tile = (x) => {
+    const st = S.strength(x.card);
+    if (kind === 'letters') return `<button class="ktile ${st}" data-action="say" data-text="${esc(x.item.unit)}"><span class="tl">${esc(x.item.unit)}</span><small class="en">${esc(x.item.answers[0])}</small><i class="dot"></i></button>`;
+    if (kind === 'glyphs') return `<button class="ktile glyph ${st}" data-action="knownglyph" data-id="${esc(x.item.char)}"><span class="tl">${esc(x.item.char)}</span><small class="en">${esc(x.item.en.split(/[;,]/)[0])}</small><i class="dot"></i></button>`;
+    if (kind === 'words') {
+      const w = x.item;
+      const roman = romanize(w.reading || '');
+      return `<button class="ktile word ${st}" data-action="sayword" data-id="${w.id}"><span class="tl">${rubyHTML(w.segments)}</span>${roman && roman !== w.plain ? `<small class="roman">${esc(roman)}</small>` : ''}<small class="en">${esc(w.en)}</small><i class="dot"></i></button>`;
+    }
+    return `<button class="ktile sent ${st}" data-action="sayline" data-s="${esc(x.story)}" data-l="${x.line}"><span class="tl">${lineHTML(x.item.tokens)}</span><small class="en">${esc(x.item.en)}</small><i class="dot"></i></button>`;
+  };
+
+  const empty = {
+    letters: `Start a session to learn your first ${esc(PACK.letters?.name || 'letters')}.`,
+    glyphs: `${cap(PACK.glyphs?.name || '')} cards open up once you have started a word that uses them.`,
+    words: 'Words you start learning will show up here.',
+    sentences: 'Save a line while reading a story and it shows up here.',
+  }[kind];
+
+  app.innerHTML = `
+    <header class="top reader-top">
+      <a class="icon-btn" href="#/today" aria-label="Back">${icon('back')}</a>
+      <div class="grow"><p class="eyebrow">${items.length} started</p><h1>${esc(title)}</h1></div>
+    </header>
+    ${items.length ? `
+    <div class="listen-opts known-opts">
+      <button class="chip ${knownOpts.sort === 'newest' ? 'on' : ''}" data-action="knownsort" data-sort="newest">Newest</button>
+      <button class="chip ${knownOpts.sort === 'weakest' ? 'on' : ''}" data-action="knownsort" data-sort="weakest">Weakest first</button>
+      <button class="chip ${knownOpts.hideEN ? 'on' : ''}" data-action="knownhide">Hide English</button>
+    </div>
+    <p class="muted small center">${knownOpts.hideEN ? 'Say the meaning to yourself, then tap to check and hear it.' : 'Tap to hear. Browsing here doesn\'t change your reviews.'}</p>
+    <div class="known-grid ${kind} ${knownOpts.hideEN ? 'hide-en' : ''}">${items.map(tile).join('')}</div>
+    <div class="legend"><span><i class="dot learning"></i>learning</span><span><i class="dot review"></i>learned</span><span><i class="dot strong"></i>strong (3+ weeks)</span></div>`
+    : `<section class="card"><p class="muted">${empty}</p></section>`}`;
 }
 
 // ---------------------------------------------------------------- Session
@@ -1619,6 +1690,17 @@ async function importData(input) {
 const actions = {
   say: (el) => speak(el.dataset.text, { rate: cfg().rate }),
   sayword: (el) => sayWord(WORD_BY_ID[el.dataset.id]),
+  knownsort: (el) => { knownOpts.sort = el.dataset.sort; route(); },
+  knownhide: () => { knownOpts.hideEN = !knownOpts.hideEN; route(); },
+  knownglyph: (el) => {
+    const g = GLYPH_BY_CHAR[el.dataset.id];
+    const words = g.words.filter(S.isLearnedWord).map((id) => WORD_BY_ID[id]);
+    openSheet(`<div class="sheet-head"><p class="word-big sm tl">${esc(g.char)}</p></div>
+      <p class="meaning">${esc(g.en)}</p>
+      <p class="muted small">${esc(PACK.glyphs.onName || 'on')}: ${esc(g.on || '–')} · ${esc(PACK.glyphs.kunName || 'kun')}: ${esc(g.kun || '–')}</p>
+      ${words.length ? `<ul class="words">${words.map((w) => `<li class="word-row" data-action="sayword" data-id="${w.id}"><span class="tl">${rubyHTML(w.segments)}</span><span class="muted grow">${esc(w.en)}</span></li>`).join('')}</ul>` : ''}`);
+    el.classList.add('shown');
+  },
   taught: (el) => {
     const k = el.dataset.kind;
     if (k === 'letter') S.teach({ kind: 'letter', item: LETTER_BY_UNIT[el.dataset.id] });
@@ -1736,6 +1818,7 @@ document.addEventListener('click', (e) => {
   if (!el || el.tagName === 'FORM' || el.tagName === 'INPUT') return;
   const fn = actions[el.dataset.action];
   if (fn) { e.preventDefault(); fn(el); }
+  if (el.classList.contains('ktile')) el.classList.add('shown'); // reveal its meaning when English is hidden
 });
 document.addEventListener('submit', (e) => {
   const f = e.target;
