@@ -4,6 +4,7 @@ import dailyLife from './content/02-daily-life.js';
 import routines from './content/03-routines.js';
 import people from './content/04-people.js';
 import travel from './content/05-travel.js';
+import home from './content/06-home.js';
 
 const ARTICLE = /^(el|la|los|las|un|una)\s+/;
 const stripAccents = (s) => s.normalize('NFD').replace(/[̀-́̈]/g, '').normalize('NFC');
@@ -29,7 +30,10 @@ export default {
     const f = form.plain.toLowerCase();
     const g = gloss.toLowerCase();
     const inf = word.plain.toLowerCase().replace(/se$/, '');
-    if (f.startsWith(inf) && /^(lo|la|los|las|me|te|se|nos)$/.test(f.slice(inf.length))) return null; // devolverlo, rendirme: no lesson yet
+    if (/subjunctive/.test(g)) return 'subjunctive';
+    if (word.id === 'acabar' && /just/.test(g)) return 'acabar-de';
+    if (f.startsWith(inf) && /^(lo|la|los|las)$/.test(f.slice(inf.length))) return 'object-pronouns'; // devolverlo
+    if (f.startsWith(inf) && /^(me|te|se|nos)$/.test(f.slice(inf.length))) return null; // rendirme, conocerte: no lesson yet
     if (word.id === 'haber' && !/will/.test(g)) return 'present-perfect';
     if (/participle/.test(g)) return 'present-perfect';
     if (/\bwill\b/.test(g)) return 'future';
@@ -41,7 +45,7 @@ export default {
     if (/used to|imperfect|were dancing/.test(g) || /(aba|aban|ábamos|ía|ían|íamos)$/.test(f) || /^(era|eras|éramos|eran)$/.test(f)) return 'imperfect';
     // The simple past, unless the form is also the present ("we take; we took").
     const pastFirst = /^(i |you |he |she |he\/she |she\/he |it |we |they )?(was|were|went|ate|drank|saw|gave|said|told|began|swam|tried|called|came|learned|understood|met|showed|lost|found|travelled|liked|took)\b/;
-    if (/(é|í|ó|ió|aste|iste|aron|ieron)$/.test(f) && !/^(sé|está|estás|ré)$/.test(f) || pastFirst.test(g)) return 'preterite';
+    if (/(é|í|ó|ió|aste|iste|aron|ieron)$/.test(f) && !/^(sé|está|estás|ré)$/.test(f) || pastFirst.test(g) || /^(i|you|he|she|he\/she|she\/he|it|we|they) (had|made|did)\b/.test(g)) return 'preterite';
     if (word.id === 'gustar' || word.id === 'encantar') return 'gustar';
     return 'present';
   },
@@ -74,7 +78,7 @@ export default {
     return p;
   },
 
-  content: [basics, dailyLife, routines, people, travel],
+  content: [basics, dailyLife, routines, people, travel, home],
 
   ui: {
     welcome: '¡Bienvenido!',
