@@ -36,6 +36,35 @@ export default {
   // Parts of speech that get conjugation cards (default: verbs).
   conjugates: ['verb', 'i-adj'],
 
+  /**
+   * Which grammar lesson teaches a form, so its conjugation card waits for that lesson.
+   * Returns a lesson id (or a list: any one of them is enough), null when no lesson
+   * covers it (the card then waits until you have read the form in a story), or false
+   * for shapes that aren't worth drilling on their own (a bare stem, a noun).
+   */
+  formLesson(word, form, gloss) {
+    const r = form.reading;
+    if (/\((noun|stem)\b/.test(gloss) || r === word.reading.slice(0, r.length)) return false;
+    if (word.pos === 'i-adj') {
+      if (/(かった|くない|くなかった)$/.test(r)) return 'adj-past';
+      return null; // くて, く: shown in stories, no lesson yet
+    }
+    // "can …" forms of verbs that don't already mean "can" (見える, できる do).
+    if (/^(can|can't|could|couldn't)\b/.test(gloss) && !/\bcan\b|\bable\b/.test(word.en)) return 'potential';
+    if (/after a て-form/.test(gloss)) return 'te-form';
+    if (/ませんでした$/.test(r)) return 'past-negative';
+    if (/(ましょう|ませんか)$/.test(r)) return 'invite';
+    if (/(ます|ました|ません)$/.test(r)) return 'masu';
+    if (/(たい|たかった|たくない)$/.test(r)) return 'tai';
+    if (/ながら$/.test(r) || /[たんだ]り$/.test(r)) return 'nagara-tari';
+    if (/[たど]ら$/.test(r) || /だら$/.test(r)) return 'tara';
+    if (/(ない|なくて|ないで|なかった)$/.test(r)) return 'plain-forms';
+    if (/[てで]$/.test(r)) return 'te-form';
+    if (/[ただ]$/.test(r)) return ['ta-koto', 'plain-forms'];
+    if (/[こそとのもろごぼよ]う$/.test(r)) return 'plain-forms'; // let's (casual)
+    return null;
+  },
+
   // Romanisation shown under words (optional).
   romanize: toRomaji,
   romanName: 'romaji',
