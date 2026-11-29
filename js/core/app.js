@@ -101,7 +101,7 @@ function startClock() { if (!activeSince) activeSince = Date.now(); }
 function stopClock() { if (activeSince) { S.addTime(Date.now() - activeSince); activeSince = null; } }
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopClock(); else if (studying()) startClock(); });
 setInterval(() => { if (activeSince) { stopClock(); startClock(); } }, 30000);
-const studying = () => /^#\/(session|practice|read\/|grammar\/)/.test(location.hash);
+const studying = () => /^#\/(session|practice|check|read\/|grammar\/)/.test(location.hash);
 
 // ---------------------------------------------------------------- router
 
@@ -116,6 +116,7 @@ const routes = [
   [/^#\/settings$/, viewSettings, 'settings'],
   [/^#\/session$/, viewSession, null],
   [/^#\/practice$/, viewPractice, null],
+  [/^#\/check$/, viewCheck, null],
   [/^#\/listen$/, viewHandsFree, null],
   [/^#\/listen\/(\w+)$/, viewListen, null],
 ];
@@ -352,7 +353,7 @@ function sessionFrame(inner, { label = '' } = {}) {
         <span class="left">${left}</span>
         <button class="icon-btn quiet-btn" data-action="quiet" aria-label="${cfg().quiet ? 'Turn sound on' : 'Quiet mode'}" title="${cfg().quiet ? 'Quiet mode is on' : 'Quiet mode'}">${icon(cfg().quiet ? 'mute' : 'sound', 18)}</button>
       </div>
-      ${label ? `<p class="kind">${session.practice ? 'Practice · ' : ''}${label}</p>` : ''}
+      ${label ? `<p class="kind">${session.check ? 'Quick check · ' : session.practice ? 'Practice · ' : ''}${label}</p>` : ''}
       <div class="stage">${inner}</div>
     </div>`;
 }
@@ -437,6 +438,7 @@ function sessionDone() {
 /** "Keep going" options once the daily queue is empty. */
 function moreButtons() {
   const out = [];
+  if (S.canCheckAhead()) out.push(`<a class="btn wide" href="#/check">${icon('check', 18)} Ready for the next batch? Quick check</a>`);
   if (S.practiceCount()) out.push(`<a class="btn wide" href="#/practice">${icon('refresh', 18)} Practice what you know</a>`);
   if (S.pickNew()) out.push(`<button class="btn wide" data-action="learnmore">${icon('plus', 18)} Learn ${MORE_NEW} more</button>`);
   return out.join('');
@@ -460,7 +462,47 @@ function viewPractice() {
   return () => document.removeEventListener('keydown', onKey);
 }
 
+/** Optional check on today's new items; passing it opens the next batch. */
+function viewCheck() {
+  const queue = S.readyCheckQueue();
+  if (!queue.length) { location.hash = '#/today'; return; }
+  session = { practice: true, check: true, queue, total: queue.length, lastId: null, sinceNew: 0, done: 0, right: 0, startedAt: Date.now() };
+  nextInSession();
+  const onKey = (e) => {
+    if (e.key !== 'Enter' || e.target.tagName === 'INPUT') return;
+    const b = $('[data-default]');
+    if (b) { e.preventDefault(); b.click(); }
+  };
+  document.addEventListener('keydown', onKey);
+  return () => document.removeEventListener('keydown', onKey);
+}
+
+function checkDone() {
+  stopClock(); startClock();
+  const n = cfg().newPerDay;
+  const passed = session.total && session.right / session.total >= S.CHECK_PASS;
+  const need = Math.ceil(session.total * S.CHECK_PASS);
+  app.innerHTML = `
+    <div class="session done">
+      <div class="stage center">
+        <div class="seal">${icon(passed ? 'check' : 'refresh', 44)}</div>
+        <h1>${passed ? 'Ready for more' : 'Not quite yet'}</h1>
+        <p class="muted">${session.right} of ${session.total} right first time${passed ? '' : ` · ${need} needed`}</p>
+        ${passed
+          ? `<p>Today's words are sticking. You can start the next batch of ${n} now, or stop here and they'll be waiting tomorrow.</p>
+             <div class="more-row"><button class="btn primary big" data-default data-action="nextbatch">${icon('plus', 18)} Start the next batch</button></div>`
+          : `<p class="muted small">Give today's words a little longer to settle. A practice round helps, and you can take the check again any time.</p>
+             <div class="more-row">
+               <a class="btn wide" href="#/practice">${icon('refresh', 18)} Practice what you know</a>
+               <button class="btn wide" data-action="practiceagain">${icon('check', 18)} Try the check again</button>
+             </div>`}
+        <a class="btn ${passed ? 'ghost' : 'primary'} big" href="#/today">${passed ? 'Not now' : 'Done'}</a>
+      </div>
+    </div>`;
+}
+
 function practiceDone() {
+  if (session.check) return checkDone();
   stopClock(); startClock();
   const d = S.today();
   app.innerHTML = `
@@ -1739,6 +1781,11 @@ const actions = {
     if (location.hash === '#/session') route(); else location.hash = '#/session';
   },
   practiceagain: () => route(),
+  nextbatch: () => {
+    S.unlockNextBatch();
+    toast(`${cfg().newPerDay} more new items unlocked for today`);
+    location.hash = '#/session';
+  },
   tok: (el) => {
     const s = STORY_BY_ID[el.dataset.s];
     showTokenSheet(s.parsed[+el.dataset.l].tokens[+el.dataset.t]);
