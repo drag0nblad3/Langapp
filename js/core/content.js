@@ -10,6 +10,8 @@ export let STORY_BY_ID = {};
 export let LESSON_LIST = [];
 export let LESSON_BY_ID = {};
 export let DRILL_BY_ID = {};
+export let RULE_BY_ID = {};    // rule cards (u:<ruleId>): questions about a lesson's rule itself
+export let GRAMMAR_LESSON = {}; // grammar entry id -> the lesson that explains it
 export let GLYPHS = [];      // optional character deck (kanji): { char, en, on, kun, words }
 export let GLYPH_BY_CHAR = {};
 export let LETTER_GROUPS = [];
@@ -150,10 +152,17 @@ export function initContent(pack) {
 
   // Grammar lessons: short explanations with examples, plus fill-in-the-blank drills
   // that become practice cards (g:<drillId>). See CONTENT.md.
+  // A lesson's rule cards and in-depth notes can sit in the lesson itself or, for lessons
+  // already published, in the language's lessonExtras: { lessonId: { more, rules, grammar } }.
+  const extras = pack.lessonExtras || {};
+  const blocks = (list) => (list || []).map((b) => (b.ex ? { ...b, tokens: parseLine(b.ex) } : b));
   LESSON_LIST = pack.content.flatMap((c) => (c.lessons || []).map((l) => ({
     ...l,
     pack: c.id,
-    body: (l.body || []).map((b) => (b.ex ? { ...b, tokens: parseLine(b.ex) } : b)),
+    body: blocks(l.body),
+    more: blocks(l.more || extras[l.id]?.more),
+    grammar: [...(l.grammar || []), ...(extras[l.id]?.grammar || [])],
+    rules: [...(l.rules || []), ...(extras[l.id]?.rules || [])].map((r) => ({ ...r, lesson: l.id })),
     drills: (l.drills || []).map((d) => {
       const full = d.q.replace('___', d.answer);
       const tokens = parseLine(full);
@@ -172,6 +181,9 @@ export function initContent(pack) {
     .sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([l]) => l);
   LESSON_BY_ID = Object.fromEntries(LESSON_LIST.map((l) => [l.id, l]));
   DRILL_BY_ID = Object.fromEntries(LESSON_LIST.flatMap((l) => l.drills.map((d) => [d.id, d])));
+  RULE_BY_ID = Object.fromEntries(LESSON_LIST.flatMap((l) => l.rules.map((r) => [r.id, r])));
+  GRAMMAR_LESSON = {};
+  for (const l of LESSON_LIST) for (const g of l.grammar) GRAMMAR_LESSON[g] ||= l.id;
 
   EXAMPLE = {};
   FORM_EXAMPLE = {};
