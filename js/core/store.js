@@ -106,7 +106,7 @@ export function introduce(id, { countNew = true } = {}) {
   review(c, Rating.Hard, Date.now()); // enter learning at step 0
   c.reps = 0;
   state.cards[id] = c;
-  if (countNew) today().newCount += 1;
+  if (countNew) { const d = today(); d.newCount += 1; (d.newIds ||= []).push(id); }
   save();
   return c;
 }
@@ -150,6 +150,38 @@ export function addExtraNew(n) {
   const d = today();
   // Top up from what has actually been taught, so unused extras don't stack.
   d.extraNew = Math.max(0, d.newCount - state.settings.newPerDay) + n;
+  save();
+}
+
+// ---- next batch early ---------------------------------------------------
+// Once today's new items are used up you can take a short, optional check on
+// them. Pass it and the next full batch opens today instead of tomorrow.
+
+export const CHECK_PASS = 0.8;
+const CHECK_MIN = 5;
+
+/** Offer the check when today's batch is finished and there is more to learn. */
+export function canCheckAhead() {
+  const d = today();
+  return newBudget() === 0 && d.newCount > 0 && !!pickNew();
+}
+
+/** Cards for the check: what you learned today, topped up with weak known cards. */
+export function readyCheckQueue(size = 10, now = Date.now()) {
+  const ids = [...new Set(today().newIds || [])].filter((id) => state.cards[id]);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const pick = ids.slice(0, size);
+  if (pick.length < CHECK_MIN) {
+    for (const id of practiceQueue(size, now)) { if (pick.length >= CHECK_MIN) break; if (!pick.includes(id)) pick.push(id); }
+  }
+  return pick;
+}
+
+/** Open another full day's worth of new items. */
+export function unlockNextBatch() {
+  addExtraNew(state.settings.newPerDay);
+  const d = today();
+  d.batches = (d.batches || 0) + 1;
   save();
 }
 
