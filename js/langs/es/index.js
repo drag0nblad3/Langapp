@@ -3,6 +3,7 @@ import basics from './content/01-basics.js';
 import dailyLife from './content/02-daily-life.js';
 import routines from './content/03-routines.js';
 import people from './content/04-people.js';
+import travel from './content/05-travel.js';
 
 const ARTICLE = /^(el|la|los|las|un|una)\s+/;
 const stripAccents = (s) => s.normalize('NFD').replace(/[̀-́̈]/g, '').normalize('NFC');
@@ -47,7 +48,7 @@ export default {
     return p;
   },
 
-  content: [basics, dailyLife, routines, people],
+  content: [basics, dailyLife, routines, people, travel],
 
   ui: {
     welcome: '¡Bienvenido!',
