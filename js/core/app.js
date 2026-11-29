@@ -1,9 +1,9 @@
 import * as S from './store.js';
 import { Rating, describeInterval as describeIntervalFor } from './srs.js';
-import { speak as speakRaw, listen, record, similarity, languageVoices, setVoice, setSpeechLang, recognitionAvailable, ttsAvailable } from './speech.js';
+import { speak as speakRaw, listen, record, similarity, languageVoices, setVoice, setMixVoices, setSpeechLang, recognitionAvailable, ttsAvailable } from './speech.js';
 import {
   initContent, PACK, LETTER_GROUPS, LETTER_BY_UNIT, CONFUSE, WORDS, WORD_BY_ID, GRAMMAR_BY_ID,
-  STORY_LIST, STORY_BY_ID, LESSON_LIST, LESSON_BY_ID, DRILL_BY_ID, GLYPHS, GLYPH_BY_CHAR, exampleFor, formExample, drillForms,
+  STORY_LIST, STORY_BY_ID, LESSON_LIST, LESSON_BY_ID, DRILL_BY_ID, GLYPHS, GLYPH_BY_CHAR, exampleFor, examplesFor, formExample, drillForms,
   wordUnits, romanize, parseRuby,
 } from './content.js';
 import { LANGUAGES, DEFAULT_LANGUAGE } from '../langs/index.js';
@@ -209,6 +209,17 @@ function viewToday() {
     </a>` : ''}
 
     ${(() => {
+      const r = S.rereadStory();
+      return r && wordsKnown >= 5 ? `<a class="card story-rec reread" href="#/read/${r.story.id}">
+      <p class="eyebrow">Read again</p>
+      <div class="story-row">
+        <div><h2 class="tl">${lineHTML(r.story.titleTokens)}</h2><p class="muted">${esc(r.story.en)}</p><p class="muted small">Read ${r.times === 1 ? 'once' : `${r.times} times`}. Try it with the English hidden.</p></div>
+        ${coverageBadge(r.coverage)}
+      </div>
+    </a>` : '';
+    })()}
+
+    ${(() => {
       const l = S.nextLesson();
       return l ? `<a class="card story-rec lesson-rec" href="#/grammar/${l.id}">
       <p class="eyebrow">New grammar lesson</p>
@@ -288,6 +299,9 @@ function nextInSession() {
 
 function showCard(c) {
   const kind = S.cardKind(c.id);
+  if (c.reteach && !session.practice) return showReteach(c);
+  if (kind === 'hear') return showHear(c);
+  if (kind === 'build') return showBuild(c);
   if (kind === 'letter') return showLetter(c);
   if (kind === 'recognize') return showRecognize(c);
   if (kind === 'produce') return showProduce(c);
@@ -476,19 +490,21 @@ function checkLetter(form) {
   resultScreen({ id, ok, given, right: `<span class="letter-mid tl">${esc(kana)}</span> = <b>${esc(k.answers[0])}</b>${k.answers.length > 1 ? ` <span class="muted">(also ${k.answers.slice(1).join(', ')})</span>` : ''}` });
 }
 
-function resultScreen({ id, ok, given, right, extra = '', override = true }) {
+function resultScreen({ id, ok, given, right, extra = '', override = true, retried = false }) {
   const card = S.state.cards[id];
   const describeInterval = session.practice ? () => '' : describeIntervalFor;
   const stage = $('.stage');
   stage.innerHTML = `
     <div class="result ${ok ? 'ok' : 'bad'}">
-      <div class="verdict">${icon(ok ? 'check' : 'x', 28)}<span>${ok ? 'Correct' : 'Not quite'}</span></div>
+      <div class="verdict">${icon(ok ? 'check' : 'x', 28)}<span>${ok ? (retried ? 'Got it on the second try' : 'Correct') : 'Not quite'}</span></div>
       ${!ok ? `<p class="muted">You answered <b>${esc(given)}</b></p>` : ''}
       <p class="right">${right}</p>
       ${extra}
     </div>
     <div class="actions row">
-      ${ok
+      ${ok && retried
+        ? `<button class="btn primary" data-default data-action="rate" data-id="${esc(id)}" data-r="${Rating.Hard}">Continue <small>${describeInterval(card, Rating.Hard)}</small></button>`
+        : ok
         ? `<button class="btn" data-action="rate" data-id="${esc(id)}" data-r="${Rating.Easy}">Too easy <small>${describeInterval(card, Rating.Easy)}</small></button>
            <button class="btn primary" data-default data-action="rate" data-id="${esc(id)}" data-r="${Rating.Good}">Continue <small>${describeInterval(card, Rating.Good)}</small></button>`
         : `${override ? `<button class="btn" data-action="rate" data-id="${esc(id)}" data-r="${Rating.Good}">I was right</button>` : ''}
@@ -524,9 +540,9 @@ function gradeButtons(id) {
 function reveal(id) {
   const kind = S.cardKind(id);
   const stage = $('.stage');
-  if (kind === 'recognize') {
+  if (kind === 'recognize' || kind === 'hear') {
     const w = WORD_BY_ID[id.slice(2)];
-    const ex = exampleFor(w.id);
+    const ex = variedExample(w.id, S.state.cards[id]?.reps || 0);
     stage.innerHTML = `
       <div class="flash">
         <button class="word-big" data-action="sayword" data-id="${w.id}">${wordHTML(w, true)}</button>
@@ -549,6 +565,160 @@ function reveal(id) {
       </div>
       ${gradeButtons(id)}`;
   }
+}
+
+/** A story line using this word, different on each review, preferring lines whose
+ *  other words you already know. Seeing a word in several contexts helps it transfer. */
+function variedExample(wordId, n = 0) {
+  const all = examplesFor(wordId);
+  if (!all.length) return null;
+  const easy = all.filter((l) => l.tokens.every((t) => t.kind !== 'word' || t.id === wordId || S.isLearnedWord(t.id)));
+  const pool = easy.length ? easy : all.slice(0, 1);
+  return pool[n % pool.length];
+}
+
+/** First wrong typed answer: give a hint and one more try instead of the answer.
+ *  Returns false once the retry is used up. */
+function offerRetry(form, given, target) {
+  if (form.dataset.tried) return false;
+  form.dataset.tried = '1';
+  let i = 0;
+  const g = [...given]; const t = [...target];
+  while (i < g.length && i < t.length && g[i] === t[i]) i++;
+  const hint = t.slice(0, Math.min(t.length - 1, i + 1)).join('');
+  let box = form.querySelector('.retry');
+  if (!box) { box = document.createElement('p'); box.className = 'retry note'; form.querySelector('.actions').before(box); }
+  box.innerHTML = `Not quite. Try once more.${hint ? ` It starts with <b class="tl">${esc(hint)}</b>…` : ''}`;
+  const input = form.a;
+  input.select();
+  input.focus();
+  return true;
+}
+
+// --- leech rescue: a word missed again and again is taught again, in a new sentence
+
+function showReteach(c) {
+  const w = WORD_BY_ID[c.id.slice(2)];
+  delete c.reteach;
+  S.save();
+  if (!w) return showCard(c);
+  const ex = variedExample(w.id, c.lapses + 1);
+  sessionFrame(`
+    <div class="teach">
+      <p class="badge">Tricky word</p>
+      <p class="muted small">You've missed this one ${c.lapses} times. Here it is again, in a sentence you may not have seen with it.</p>
+      <button class="word-big" data-action="sayword" data-id="${w.id}">${wordHTML(w, true)}</button>
+      ${romanHTML(w.reading)}
+      <p class="meaning">${esc(w.en)}</p>
+      <p class="muted small">${esc(w.pos)}${w.hint ? ` · ${esc(w.hint)}` : ''}</p>
+      ${ex ? exampleHTML(ex) : ''}
+      <p class="note">Make it stick: picture the meaning, say the word out loud three times, and link its sound to something you already know.</p>
+    </div>
+    <div class="actions"><button class="btn primary big" data-default data-action="retaught" data-id="${esc(c.id)}">Got it, test me</button></div>
+  `, { label: 'Word · again' });
+  if (cfg().autoplay) sayWord(w);
+}
+
+// --- hear it (word audio only → recall meaning)
+
+function showHear(c) {
+  const w = WORD_BY_ID[c.id.slice(2)];
+  if (!w) { delete S.state.cards[c.id]; S.save(); return nextInSession(); }
+  if (quiet()) {
+    // No sound: fall back to reading the word, so the review still counts.
+    sessionFrame(`
+      <div class="flash">
+        <button class="word-big" data-action="sayword" data-id="${w.id}">${wordHTML(w, true)}</button>
+        <p class="muted small">Quiet mode: say it in your head. What does it mean?</p>
+      </div>
+      <div class="actions"><button class="btn primary big" data-default data-action="reveal" data-id="${esc(c.id)}">Show answer</button></div>
+    `, { label: 'Word · hear it (reading version)' });
+    return;
+  }
+  sessionFrame(`
+    <div class="flash">
+      <button class="listen-big" data-action="sayword" data-id="${w.id}" aria-label="Play">${icon('ear', 44)}</button>
+      <p class="muted small">Listen. What does it mean?</p>
+    </div>
+    <div class="actions"><button class="btn primary big" data-default data-action="reveal" data-id="${esc(c.id)}">Show answer</button></div>
+  `, { label: 'Word · hear it' });
+  sayWord(w);
+}
+
+// --- build the sentence (English → put the words in order)
+
+let build = null; // { id, line, tiles, order, picked, tried }
+
+function showBuild(c) {
+  const [, sid, li] = c.id.split(':');
+  const line = STORY_BY_ID[sid]?.parsed[+li];
+  if (!line) { delete S.state.cards[c.id]; S.save(); return nextInSession(); }
+  const tiles = S.buildTiles(line);
+  const order = tiles.map((_, i) => i);
+  // Shuffle until it differs from the answer.
+  for (let n = 0; n < 5 && order.every((v, i) => v === i); n++) {
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  }
+  build = { id: c.id, line, tiles, order, picked: [], tried: false };
+  sessionFrame(`
+    <div class="flash build">
+      <p class="prompt">${esc(line.en)}</p>
+      <p class="muted small">Tap the words in order.</p>
+      <div class="build-answer tl" aria-live="polite"></div>
+      <div class="build-tiles"></div>
+      <p class="retry note" hidden></p>
+    </div>
+    <div class="actions"><button class="btn primary big" data-action="buildcheck" disabled>Check</button></div>
+  `, { label: 'Sentence · build it' });
+  renderBuild();
+}
+
+/** Tile text: words lose a sentence-start capital, so it doesn't give the order away. */
+function tileHTML(t) {
+  const base = t.kind === 'word' && WORD_BY_ID[t.id]?.plain;
+  if (PACK.usesSpaces && base && base[0] === base[0].toLowerCase()) return esc(t.plain.charAt(0).toLowerCase() + t.plain.slice(1));
+  return rubyHTML(t.segments);
+}
+
+function renderBuild() {
+  const b = build;
+  $('.build-answer').innerHTML = b.picked.length
+    ? b.picked.map((ti, k) => `<button class="btn tile placed" data-action="buildundo" data-k="${k}">${tileHTML(b.tiles[ti])}</button>`).join('')
+    : '<span class="muted small">&nbsp;</span>';
+  $('.build-tiles').innerHTML = b.order.map((ti) => (b.picked.includes(ti)
+    ? `<span class="btn tile used" aria-hidden="true">${tileHTML(b.tiles[ti])}</span>`
+    : `<button class="btn tile tl" data-action="buildpick" data-i="${ti}">${tileHTML(b.tiles[ti])}</button>`)).join('');
+  $('[data-action="buildcheck"]').disabled = b.picked.length !== b.tiles.length;
+  if (b.picked.length === b.tiles.length) $('[data-action="buildcheck"]').setAttribute('data-default', '');
+}
+
+function checkBuild() {
+  const b = build;
+  const norm = (t) => t.plain.toLowerCase();
+  // Tiles with the same text are interchangeable.
+  const wrongAt = b.picked.findIndex((ti, k) => norm(b.tiles[ti]) !== norm(b.tiles[k]));
+  const ok = wrongAt < 0;
+  if (!ok && !b.tried) {
+    b.tried = true;
+    const keep = b.picked.slice(0, wrongAt);
+    b.picked = keep;
+    const box = $('.build .retry');
+    box.hidden = false;
+    box.textContent = keep.length
+      ? `Not quite. The first ${keep.length === 1 ? 'word is' : `${keep.length} words are`} right. Try the rest once more.`
+      : 'Not quite. Try once more: think about which word comes first.';
+    $('[data-action="buildcheck"]').removeAttribute('data-default');
+    renderBuild();
+    return;
+  }
+  const given = b.picked.map((ti) => b.tiles[ti].plain).join(' ');
+  speak(b.line.text, { rate: cfg().rate, who: b.line.who || b.id });
+  resultScreen({
+    id: b.id, ok, given, retried: b.tried, override: false,
+    right: `<span class="tl sentence-sm">${lineHTML(b.line.tokens)}</span>`,
+    extra: `<p class="muted small">${esc(b.line.en)}</p>
+      <button class="btn ghost sm" data-action="say" data-text="${esc(b.line.text)}">${icon('play', 16)} Play</button>`,
+  });
 }
 
 // --- word production (English → type it in the target language)
@@ -582,9 +752,10 @@ function checkProduce(form) {
   const given = PACK.input.convert(raw, true, w);
   const norm = PACK.input.normalize;
   const ok = norm(given) === norm(w.reading) || norm(raw) === norm(w.plain);
+  if (!ok && offerRetry(form, norm(given), norm(w.reading))) return;
   sayWord(w);
   resultScreen({
-    id, ok, given,
+    id, ok, given, retried: !!form.dataset.tried,
     right: `${wordHTML(w)} <span class="muted">${esc(romanize(w.reading))}</span>`,
     extra: `<p class="muted small">${esc(w.en)}</p>${(() => { const n = PACK.input.note?.(raw, w, ok); return n ? `<p class="note">${esc(n)}</p>` : ''; })()}`,
   });
@@ -675,10 +846,11 @@ function checkConj(form) {
   // Any form with the same meaning counts (e.g. two spellings of one form).
   const ok = drillForms(w).filter((x) => x.gloss === f.gloss)
     .some((x) => norm(given) === norm(x.reading) || norm(raw) === norm(x.plain));
+  if (!ok && offerRetry(form, norm(given), norm(f.reading))) return;
   speak(f.plain, { rate: cfg().rate });
   const ex = formExample(w.id, f.plain);
   resultScreen({
-    id, ok, given,
+    id, ok, given, retried: !!form.dataset.tried,
     right: `<span class="tl">${rubyHTML(f.segments)}</span> <span class="muted">${esc(romanize(f.reading))}</span>`,
     extra: `<p class="muted small">${esc(w.plain)} → ${esc(f.gloss)}</p>${(() => { const n = PACK.input.note?.(raw, { ...w, plain: f.plain, reading: f.reading, anyGender: false }, ok); return n ? `<p class="note">${esc(n)}</p>` : ''; })()}${ex ? exampleHTML(ex) : ''}`,
   });
@@ -776,12 +948,13 @@ async function listenPlay() {
   const rate = () => (listenState.slow ? Math.min(0.65, cfg().rate) : cfg().rate);
   while (my === listenState.token && listenState.i < s.parsed.length) {
     const text = s.parsed[listenState.i].text;
-    await speak(text, { rate: rate() });
+    const who = s.parsed[listenState.i].who || s.id;
+    await speak(text, { rate: rate(), who });
     if (my !== listenState.token) return;
     if (listenState.repeat) {
       await new Promise((r) => setTimeout(r, 900));
       if (my !== listenState.token) return;
-      await speak(text, { rate: rate() });
+      await speak(text, { rate: rate(), who });
       if (my !== listenState.token) return;
     }
     await new Promise((r) => setTimeout(r, 900));
@@ -1048,7 +1221,7 @@ async function playAll(id) {
     document.querySelectorAll('.line.playing').forEach((x) => x.classList.remove('playing'));
     el?.classList.add('playing');
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    await speak(s.parsed[i].text, { rate: cfg().rate });
+    await speak(s.parsed[i].text, { rate: cfg().rate, who: s.parsed[i].who || s.id });
     await new Promise((r) => setTimeout(r, 500));
   }
   document.querySelectorAll('.line.playing').forEach((x) => x.classList.remove('playing'));
@@ -1119,8 +1292,13 @@ function viewProgress() {
     return `<li class="word-row ${rs} ${locked ? 'locked' : ''}" data-action="sayword" data-id="${w.id}">
       <span class="tl">${rubyHTML(w.segments)}</span><span class="muted grow">${esc(w.en)}</span><i class="dot"></i></li>`;
   }).join('');
+  const tricky = S.leeches();
   app.innerHTML = `
     <header class="top"><div><p class="eyebrow">Your progress</p><h1>Progress</h1></div></header>
+    ${tricky.length ? `<details class="card" open><summary>Tricky words <span class="muted small">${tricky.length}</span></summary>
+      <p class="muted small">Words you've forgotten ${S.LEECH_AT} or more times. They get re-taught in a new sentence. Reading a story that uses them helps too.</p>
+      <ul class="words">${tricky.map(({ word: w, lapses }) => `<li class="word-row leech" data-action="sayword" data-id="${w.id}"><span class="tl">${rubyHTML(w.segments)}</span><span class="muted grow">${esc(w.en)}</span><span class="muted small">${lapses}×</span></li>`).join('')}</ul>
+    </details>` : ''}
     <div class="legend"><span><i class="dot learning"></i>learning</span><span><i class="dot review"></i>learned</span><span><i class="dot strong"></i>strong (3+ weeks)</span></div>
     ${scripts.map((sc, i) => `<details class="card" ${i === 0 ? 'open' : ''}><summary>${esc(cap(sc || PACK.letters.name))}</summary><div class="kgrid">${script(sc)}</div></details>`).join('')}
     ${GLYPHS.length ? `<details class="card"><summary>${esc(cap(PACK.glyphs.name))} <span class="muted small">${GLYPHS.filter((g) => S.state.cards[S.glyphId(g.char)]).length}/${GLYPHS.length}</span></summary><div class="kgrid">${GLYPHS.map((g) => `<span class="kchip glyph ${S.strength(S.state.cards[S.glyphId(g.char)])}">${esc(g.char)}<small>${esc(g.en.split(/[;,]/)[0])}</small></span>`).join('')}</div></details>` : ''}
@@ -1158,6 +1336,7 @@ function viewSettings() {
         <label class="field"><span>${esc(PACK.name)} voice</span>
           <select data-setting="voice">${voices.map((v) => `<option value="${esc(v.name)}" ${v.name === s.voice ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>` : `
         <p class="warn">No ${esc(PACK.name)} voice found yet. ${PACK.ui.voiceHelp}</p>`}
+      <label class="field switch"><span>Mix voices <small class="muted">Use different voices (or pitches) so you get used to more than one speaker. Characters in a story keep their voice.</small></span><input type="checkbox" ${s.mixVoices ? 'checked' : ''} data-setting="mixVoices"></label>
       <label class="field"><span>Speed <b>${s.rate.toFixed(2)}×</b></span>
         <input type="range" min="0.5" max="1.2" step="0.05" value="${s.rate}" data-setting="rate"></label>
       <button class="btn" data-action="say" data-text="${esc(PACK.ui.voiceTest)}">${icon('play', 16)} Test voice</button>
@@ -1176,7 +1355,8 @@ function viewSettings() {
     <section class="card about">
       <h2>How Hibi works</h2>
       <p><b>Spaced repetition:</b> each card comes back just before you'd forget it (FSRS scheduling, targeting 90% recall). Be honest when you grade yourself.</p>
-      <p><b>Active recall:</b> you type readings and words instead of picking from a list.</p>
+      <p><b>Active recall:</b> you type readings and words instead of picking from a list. A wrong answer gets a hint and one more try.</p>
+      <p><b>Many ways in:</b> once you know a word, you also hear it without seeing it, and once you've read a story, you build its sentences from their words. Each review shows the word in a different sentence.</p>
       <p><b>Comprehensible input:</b> stories show how much you already know. Read ones at 90% or more, and save sentences you like as cards.</p>
       <p><b>Speaking:</b> shadow lines in the reader, record yourself, and use the mic check.</p>
       <p><b>No sound?</b> Turn on quiet mode. Keep typing answers, read stories with the English hidden, say lines in your head, and catch up with listening mode later.</p>
@@ -1190,6 +1370,7 @@ function onSetting(el) {
   if (key === 'goalMinutes') v = Math.max(5, Math.min(120, v | 0));
   cfg()[key] = v;
   if (key === 'voice') setVoice(v);
+  if (key === 'mixVoices') setMixVoices(v);
   if (key === 'quiet') applyQuiet();
   S.save();
   if (key === 'rate') el.previousElementSibling.querySelector('b').textContent = `${v.toFixed(2)}×`;
@@ -1214,6 +1395,7 @@ async function importData(input) {
     if (!confirm('Replace your current progress with this backup?')) return;
     S.replaceState(data);
     setVoice(cfg().voice);
+    setMixVoices(cfg().mixVoices);
     applyQuiet();
     toast('Backup restored');
     route();
@@ -1237,6 +1419,10 @@ const actions = {
     nextInSession();
   },
   reveal: (el) => reveal(el.dataset.id),
+  retaught: (el) => showCard(S.state.cards[el.dataset.id]),
+  buildpick: (el) => { build.picked.push(+el.dataset.i); renderBuild(); },
+  buildundo: (el) => { build.picked.splice(+el.dataset.k, 1); renderBuild(); },
+  buildcheck: () => checkBuild(),
   pick: (el) => checkDrill(el),
   ltok: (el) => showTokenSheet(lessonTokens[+el.dataset.i][+el.dataset.t]),
   lessondone: (el) => {
@@ -1264,7 +1450,7 @@ const actions = {
   sayline: (el) => {
     const l = STORY_BY_ID[el.dataset.s].parsed[+el.dataset.l];
     playAllToken++;
-    speak(l.text, { rate: el.dataset.slow ? Math.min(0.6, cfg().rate) : cfg().rate });
+    speak(l.text, { rate: el.dataset.slow ? Math.min(0.6, cfg().rate) : cfg().rate, who: l.who || el.dataset.s });
   },
   playall: (el) => playAll(el.dataset.id),
   rec: (el) => toggleRecord(el),
@@ -1356,6 +1542,7 @@ async function boot() {
   S.initStore(pack.code);
   setSpeechLang(pack.speechLang);
   setVoice(cfg().voice);
+  setMixVoices(cfg().mixVoices);
   applyQuiet();
   document.documentElement.style.setProperty('--tl', pack.font);
   route();

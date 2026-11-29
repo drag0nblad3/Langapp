@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS = {
   spacing: true,
   rate: 0.9,
   voice: null,
+  mixVoices: true,     // rotate voices/pitches for listening variety
   quiet: false,        // no sound: listening cards become reading cards
   hideKnownRuby: false, // hide furigana over characters you have learned
 };
@@ -69,7 +70,7 @@ export function addTime(ms) {
 // ---- card helpers -------------------------------------------------------
 
 export function cardKind(id) {
-  return { k: 'letter', r: 'recognize', p: 'produce', s: 'sentence', g: 'grammar', l: 'listen', c: 'conjugate', h: 'glyph' }[id[0]];
+  return { k: 'letter', r: 'recognize', p: 'produce', s: 'sentence', g: 'grammar', l: 'listen', c: 'conjugate', h: 'glyph', a: 'hear', b: 'build' }[id[0]];
 }
 export const letterCardId = (kana) => `k:${kana}`;
 export const recogId = (wordId) => `r:${wordId}`;
@@ -79,6 +80,13 @@ export const drillCardId = (drillId) => `g:${drillId}`;
 export const listenId = (storyId, line) => `l:${storyId}:${line}`;
 export const conjId = (wordId, form) => `c:${wordId}:${form}`;
 export const glyphId = (char) => `h:${char}`;
+export const hearId = (wordId) => `a:${wordId}`;
+export const buildId = (storyId, line) => `b:${storyId}:${line}`;
+
+/** Word cards that can turn into leeches: meaning, say it, hear it. */
+const LEECH_KINDS = ['r', 'p', 'a'];
+export const LEECH_AT = 5;
+export const isLeech = (c) => !!c && LEECH_KINDS.includes(c.id[0]) && c.lapses >= LEECH_AT;
 
 /** A character counts as learned once its card has graduated to review. */
 export function glyphLearned(char) { return state.cards[glyphId(char)]?.state === 'review'; }
@@ -107,6 +115,9 @@ export function answer(id, rating) {
   const wasReview = c.state === 'review';
   review(c, rating);
   today().reviews += 1;
+  // A word forgotten again and again gets re-taught with a fresh example
+  // (at the 5th lapse, then every 4th), instead of just cycling.
+  if (wasReview && rating === Rating.Again && isLeech(c) && (c.lapses - LEECH_AT) % 4 === 0) c.reteach = true;
   // Once you can recognise a word, start practising producing it.
   if (id.startsWith('r:') && c.state === 'review' && !wasReview) {
     const pid = prodId(id.slice(2));
@@ -176,6 +187,22 @@ export function teach(pick) {
 
 const LISTEN_PER_DAY = 3;
 const CONJ_PER_DAY = 4;
+const HEAR_PER_DAY = 4;
+const BUILD_PER_DAY = 3;
+const BUILD_MIN = 3; // words in a sentence to build
+const BUILD_MAX = 10;
+
+/** The words (tiles) of a story line to put in order: everything but punctuation. */
+export function buildTiles(line) {
+  return line.tokens.filter((t) => t.kind !== 'punct');
+}
+
+/** A line is ready to build once you know every word in it. */
+function buildReady(line) {
+  const tiles = buildTiles(line);
+  if (tiles.length < BUILD_MIN || tiles.length > BUILD_MAX) return false;
+  return line.tokens.every((t) => t.kind !== 'word' || state.cards[recogId(t.id)]?.state === 'review');
+}
 
 export function addDailyExtras() {
   const d = today();
@@ -202,7 +229,42 @@ export function addDailyExtras() {
       break; // one form per word per day, so a verb's forms are spread out
     }
   }
+  // Hear it: words you can read, now by ear only.
+  for (const w of WORDS) {
+    if ((d.hearAdded || 0) >= HEAR_PER_DAY) break;
+    const rc = state.cards[recogId(w.id)];
+    if (rc?.state !== 'review' || state.cards[hearId(w.id)]) continue;
+    introduce(hearId(w.id), { countNew: false });
+    d.hearAdded = (d.hearAdded || 0) + 1;
+    changed = true;
+  }
+  // Build it: lines from stories you have read (or saved), once every word is known.
+  for (const s of STORY_LIST) {
+    if ((d.buildAdded || 0) >= BUILD_PER_DAY) break;
+    s.parsed.forEach((line, i) => {
+      if ((d.buildAdded || 0) >= BUILD_PER_DAY) return;
+      const bid = buildId(s.id, i);
+      if (state.cards[bid]) return;
+      if (!state.stories[s.id] && state.cards[sentenceId(s.id, i)]?.state !== 'review') return;
+      if (!buildReady(line)) return;
+      introduce(bid, { countNew: false });
+      d.buildAdded = (d.buildAdded || 0) + 1;
+      changed = true;
+    });
+  }
   if (changed) save();
+}
+
+/** Words you keep forgetting, most-forgotten first. */
+export function leeches() {
+  const byWord = {};
+  for (const c of Object.values(state.cards)) {
+    if (!isLeech(c)) continue;
+    const wid = c.id.slice(2);
+    byWord[wid] = Math.max(byWord[wid] || 0, c.lapses);
+  }
+  return Object.entries(byWord).filter(([id]) => WORD_BY_ID[id]).sort((a, b) => b[1] - a[1])
+    .map(([id, lapses]) => ({ word: WORD_BY_ID[id], lapses }));
 }
 
 // ---- backups ----------------------------------------------------------------
@@ -331,8 +393,21 @@ export function recommendedStory() {
   return best;
 }
 
+/** A story you finished a week or more ago, to read again: the one read longest ago. */
+const REREAD_AFTER = 7 * 24 * 60 * MIN;
+export function rereadStory(now = Date.now()) {
+  let best = null;
+  for (const s of STORY_LIST) {
+    const r = state.stories[s.id];
+    if (!r || now - r.read < REREAD_AFTER) continue;
+    if (!best || r.read < state.stories[best.id].read) best = s;
+  }
+  return best ? { story: best, coverage: storyCoverage(best), times: state.stories[best.id].times || 1 } : null;
+}
+
 export function markRead(storyId) {
-  state.stories[storyId] = { read: Date.now() };
+  const prev = state.stories[storyId];
+  state.stories[storyId] = { read: Date.now(), times: (prev?.times || (prev ? 1 : 0)) + 1 };
   today().read += 1;
   save();
 }

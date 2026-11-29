@@ -179,7 +179,8 @@ export function initContent(pack) {
     s.parsed.forEach((l, i) => {
       for (const t of l.tokens) {
         if (t.kind !== 'word') continue;
-        if (!EXAMPLE[t.id]) EXAMPLE[t.id] = { story: s.id, line: i };
+        const list = (EXAMPLE[t.id] ||= []);
+        if (!list.some((e) => e.story === s.id && e.line === i)) list.push({ story: s.id, line: i });
         const fk = `${t.id}:${t.form || ''}`;
         if (t.form && !FORM_EXAMPLE[fk]) FORM_EXAMPLE[fk] = { story: s.id, line: i };
       }
@@ -211,8 +212,13 @@ export function drillForms(word) {
 
 /** First story sentence containing a word, for context on flashcards. */
 export function exampleFor(wordId) {
-  const e = EXAMPLE[wordId];
+  const e = EXAMPLE[wordId]?.[0];
   return e ? STORY_BY_ID[e.story].parsed[e.line] : null;
+}
+
+/** Every story sentence containing a word, in course order. */
+export function examplesFor(wordId) {
+  return (EXAMPLE[wordId] || []).map((e) => STORY_BY_ID[e.story].parsed[e.line]);
 }
 
 /** Letter units a word needs before it unlocks (empty if the language has no letter stage). */
