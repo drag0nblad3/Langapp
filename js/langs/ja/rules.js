@@ -1,0 +1,491 @@
+// Rule cards and in-depth notes for lessons that were published before rule cards existed.
+// { lessonId: { grammar, more, rules } }. New lessons can carry these fields themselves.
+//   grammar: grammar entry ids this lesson explains (their look-up sheet gets "Explain more").
+//   more:    the in-depth explanation, in the same block format as a lesson body ("## " starts a heading).
+//   rules:   rule cards (u:<id>). Ids are published like drill ids: never rename or remove one.
+//            q is the question, choices include the answer, why is shown after answering.
+//            **bold** marks target-language text in q, choices and why.
+
+export default {
+  'wa-desu': {
+    grammar: ['wa', 'ka', 'desu', 'deshita', 'janai'],
+    more: [
+      '## What は really does',
+      '**は** doesn\'t mean "is". It marks the **topic**: "as for X…". Everything after it is a comment about that topic. **わたし は 学生[がくせい] です** is closer to "As for me, (I) am a student."',
+      'Because it sets the topic, は often marks something both people already have in mind. When you ask about something new with a question word, Japanese uses **が** instead: **だれ が 来[き]ました か**, "Who came?". You\'ll get a feel for this with time. For now, X は Y です is the safe default.',
+      '## Why it\'s said "wa"',
+      'Over the centuries the sound of this particle shifted to "wa". When kana spelling was modernised, ordinary words were respelled to match how they sound, but the particle kept its old spelling, so **は** as a particle is "wa" and inside words (like **はな**, flower) it is "ha". The same happened with **を** (said "o") and **へ** (said "e").',
+      '## です is not "to exist"',
+      '**です** links a topic to what it is or what it is like. It can\'t mean "there is". For "there is a cat" you need **います**, and for "there is a book" **あります** (a later lesson).',
+      { table: [['', 'Polite', 'More formal'], ['is', 'です', 'です'], ['is not', 'じゃありません', 'ではありません'], ['was', 'でした', 'でした'], ['was not', 'じゃありませんでした', 'ではありませんでした']], head: true },
+      '**じゃ** is a spoken contraction of **では**. Both are correct. では sounds more careful and is common in writing.',
+      '## Questions with か',
+      'Adding **か** turns any polite sentence into a yes/no question, without moving any words. Your voice can rise a little at the end. To answer, repeat the verb: **はい 、 そう です** ("yes, that\'s right") or **いいえ 、 ちがいます** ("no, it isn\'t").',
+      { ex: 'これ は なん です か 。', en: 'What is this?' },
+      { tip: 'A common mistake is putting か in the middle, the way English moves "is" to the front. In Japanese the question word sits where the answer would go: これ は **なん** です か → これ は **本[ほん]** です.' },
+    ],
+    rules: [
+      { id: 'wd-r-wa', q: 'The topic particle **は** is pronounced…', answer: '**wa**', choices: ['**wa**', '**ha**', '**ga**'], why: 'As a particle it is always "wa". Inside a word, like はな (flower), it is "ha".' },
+      { id: 'wd-r-ka', q: 'To turn **これ は 本[ほん] です** into a question, you…', answer: 'add **か** at the end', choices: ['add **か** at the end', 'move **です** to the front', 'change **は** to **か**'], why: 'Japanese keeps the word order and adds か: これ は 本[ほん] です か.' },
+      { id: 'wd-r-neg', q: 'The polite "is not" of **です** is…', answer: '**じゃありません**', choices: ['**じゃありません**', '**でした**', '**ません**'], why: 'です → じゃありません (or the more formal ではありません). でした is "was".' },
+      { id: 'wd-r-past', q: 'The polite "was" of **です** is…', answer: '**でした**', choices: ['**でした**', '**ました**', '**じゃありません**'], why: 'です → でした. ました is the past ending for verbs, not for です.' },
+    ],
+  },
+
+  'particles-basic': {
+    grammar: ['o', 'ni', 'de', 'he', 'to'],
+    more: [
+      '## Labels, not word order',
+      'English shows who does what by word order: "the cat sees the dog" and "the dog sees the cat" are different. Japanese uses particles instead, so the words before the verb can move around a little and the meaning stays the same. The one fixed rule: **the verb comes last**.',
+      { table: [['Sentence', 'Means'], ['あした 、 学校[がっこう] で 本[ほん] を よみます', 'Tomorrow I\'ll read a book at school.'], ['本[ほん] を あした 学校[がっこう] で よみます', 'The same, with the book up front']], head: true },
+      '## に or で?',
+      'This is the most common particle mistake. **で** marks the place where an action **happens**: you eat, study or work *at* a place. **に** marks a point: the place you go **to**, a clock time, or (in the next lesson) where something simply **is**.',
+      { table: [['', 'Means', 'Example'], ['で', 'where you do it', '学校[がっこう] で べんきょうします'], ['に', 'where you go', '学校[がっこう] に いきます'], ['に', 'a point in time', '八時[はちじ] に おきます']], head: true },
+      'So **学校[がっこう] に べんきょうします** sounds wrong: studying isn\'t a movement toward school.',
+      '## を marks what you act on',
+      '**を** goes on the thing a verb acts on directly: what you eat, drink, read or buy. Movement verbs like **いきます** don\'t take a を for the destination: you go **に** or **へ** a place.',
+      '## Time words with and without に',
+      'Clock times and dates take **に**: **八時[はちじ] に**, **どようび に**. Words that are relative to today don\'t: **きのう**, **あした**, **きょう**, **まいにち**. (With days of the week に is usual but sometimes dropped in speech.)',
+      '## と: "and" and "with"',
+      '**と** between nouns is a complete "and": **パン と コーヒー** means bread and coffee, nothing else. After a person it means "with": **ともだち と いきます**. For an incomplete list ("bread, coffee and so on") Japanese uses **や**.',
+      { tip: 'Pronunciation: を is said "o" and へ is said "e" when they are particles, for the same historical reason that は is "wa".' },
+    ],
+    rules: [
+      { id: 'pt-r-de', q: 'The place where an action happens (where you eat, study, work) takes…', answer: '**で**', choices: ['**で**', '**に**', '**を**'], why: 'Actions happen で a place: 学校[がっこう] で べんきょうします. に is for where you go.' },
+      { id: 'pt-r-o', q: 'The thing you act on (what you eat, drink or read) takes…', answer: '**を**', choices: ['**を**', '**で**', '**へ**'], why: 'を marks the object: パン を たべます. It is said "o".' },
+      { id: 'pt-r-time', q: 'A clock time like **八時[はちじ]** (eight o\'clock) takes…', answer: '**に**', choices: ['**に**', '**で**', 'no particle'], why: 'Clock times and dates take に: 八時[はちじ] に おきます.' },
+      { id: 'pt-r-ashita', q: 'Before the verb, **あした** (tomorrow) takes…', answer: 'no particle', choices: ['no particle', '**に**', '**で**'], why: 'Words relative to today (きのう, あした, まいにち) don\'t need に.' },
+      { id: 'pt-r-he', q: 'As a particle, **へ** is pronounced…', answer: '**e**', choices: ['**e**', '**he**', '**ni**'], why: 'Like は (wa) and を (o), the particle へ keeps an old spelling: it is said "e".' },
+    ],
+  },
+
+  masu: {
+    more: [
+      '## The ます form is the polite verb',
+      'Japanese verbs have a **plain** form (the dictionary form) and a **polite** form ending in ます. With people you don\'t know well, at work, or in shops, use ます. Friends and family use plain forms, which come in a later lesson.',
+      '## Only two tenses',
+      'Japanese has a **past** and a **non-past**. The non-past covers both the present and the future, so time words do the work: **あした たべます**, "I\'ll eat tomorrow", and **まいにち たべます**, "I eat every day". For "I am eating right now" there is a separate pattern (〜て います).',
+      { table: [['', 'Polite', 'Meaning'], ['now / future', 'たべます', 'eat, will eat'], ['not', 'たべません', 'don\'t, won\'t eat'], ['past', 'たべました', 'ate'], ['past not', 'たべませんでした', 'didn\'t eat'], ['let\'s', 'たべましょう', 'let\'s eat']], head: true },
+      '## Where the ます form comes from',
+      'Every ます form is a **stem** plus ます. You\'ll learn the dictionary forms later, but here is the pattern so the shapes stop looking random:',
+      { table: [['Dictionary', 'ます form', 'How'], ['たべる', 'たべます', 'drop る'], ['みる', 'みます', 'drop る'], ['のむ', 'のみます', 'u → i'], ['いく', 'いきます', 'u → i'], ['かう', 'かいます', 'u → i'], ['する', 'します', 'irregular'], ['くる', 'きます', 'irregular']], head: true },
+      { tip: 'In normal speech the final u of ます is almost silent: たべます sounds like "tabemas".' },
+      '## No "I", no "it"',
+      'Japanese verbs don\'t change for the person. たべました is the same for I, you, she and we, and the sentence leaves out whoever is obvious. If you need to make it clear, add a topic: **わたし は たべました**.',
+    ],
+    rules: [
+      { id: 'ms-r-past', q: 'To put a polite verb in the past, **ます** becomes…', answer: '**ました**', choices: ['**ました**', '**ません**', '**ましょう**'], why: 'たべます → たべました. ません is "don\'t", ましょう is "let\'s".' },
+      { id: 'ms-r-neg', q: 'For polite "don\'t", **ます** becomes…', answer: '**ません**', choices: ['**ません**', '**ました**', '**ましょう**'], why: 'のみます → のみません, "I don\'t drink".' },
+      { id: 'ms-r-future', q: '**たべます** can mean…', answer: '"I eat" or "I will eat"', choices: ['"I eat" or "I will eat"', 'only "I ate"', 'only "I am eating now"'], why: 'The ます form is non-past: it covers the present and the future. Time words make it clear.' },
+    ],
+  },
+
+  'arimasu-imasu': {
+    grammar: ['ga'],
+    more: [
+      '## Alive or not',
+      'The split is about whether something moves by itself. **います** is for people and animals, even insects and fish. **あります** is for objects, plants, places and events. A fish swimming in a river います. A fish on a plate at dinner あります.',
+      { table: [['います', 'あります'], ['ねこ, 先生[せんせい], ともだち, こども', 'パソコン, 本[ほん], き (a tree), パーティー (a party)']], head: true },
+      '## "Have" is the same verb',
+      'Japanese says "there is" where English says "have". **じかん が あります** is "I have time" (there is time). **いもうと が います** is "I have a younger sister". The thing you have takes が.',
+      '## Two ways to build it',
+      'Which word comes first depends on what you are talking about. To say what is **in a place**, start with the place: **へや に ねこ が います**, "There is a cat in the room." To say where **a known thing** is, make it the topic with は: **ねこ は へや に います**, "The cat is in the room."',
+      { ex: 'つくえ の うえ に パソコン が あります 。', en: 'On the desk there is a computer.' },
+      '## に, not で',
+      'Where something simply **is** takes **に**. で is only for where an action happens. ねこ が へや **で** います is a common mistake.',
+      '## The forms',
+      { table: [['', 'things', 'living things'], ['there is', 'あります', 'います'], ['there isn\'t', 'ありません', 'いません'], ['there was', 'ありました', 'いました'], ['plain', 'ある / ない', 'いる / いない']], head: true },
+      { tip: 'The plain negative of ある is just ない, not あらない. It\'s one of the few truly irregular forms.' },
+    ],
+    rules: [
+      { id: 'ai-r-living', q: 'For people and animals, "there is" is…', answer: '**います**', choices: ['**います**', '**あります**', '**です**'], why: 'Living things that move by themselves take います: ねこ が います.' },
+      { id: 'ai-r-thing', q: 'For things and plants, "there is" is…', answer: '**あります**', choices: ['**あります**', '**います**', '**です**'], why: 'Objects, plants, places and events take あります: パソコン が あります.' },
+      { id: 'ai-r-place', q: 'The place where something is takes…', answer: '**に**', choices: ['**に**', '**で**', '**を**'], why: 'Being somewhere takes に: へや に ねこ が います. で is only for actions.' },
+      { id: 'ai-r-ga', q: 'In "there is X", the thing that is there takes…', answer: '**が**', choices: ['**が**', '**を**', '**の**'], why: 'つくえ の うえ に パソコン **が** あります.' },
+    ],
+  },
+
+  adjectives: {
+    grammar: ['na'],
+    more: [
+      '## Two families',
+      '**い-adjectives** behave a bit like verbs: they change their own ending for the past and the negative (next lessons). **な-adjectives** behave like nouns: they never change, and です or な does the work around them.',
+      { table: [['', 'い-adjective', 'な-adjective'], ['before です', 'たのしい です', 'げんき です'], ['before a noun', 'たのしい ひ', 'げんき な こ'], ['changes itself?', 'yes', 'no']], head: true },
+      '## The tricky ones',
+      'A few な-adjectives end in い, which makes them look like い-adjectives: **きれい** (pretty, clean), **ゆうめい** (famous), **きらい** (disliked). Their い is part of the word, not an ending, so they never become きれかった.',
+      { tip: 'A rough guide: in い-adjectives the final い is written in kana after the kanji (高[たか]い, 大[おお]きい). In きれい (綺麗) and ゆうめい (有名) the い belongs to the kanji\'s own reading, which is why it never changes.' },
+      '## すき and きらい',
+      '**すき** (liked) and **きらい** (disliked) are な-adjectives, so the thing you like takes **が**, not を: **ねこ が すき です**, "I like cats". Before a noun: **すき な たべもの**, "favourite food".',
+      '## Words that go with adjectives',
+      '**とても** is "very". **あまり** is "not very", and it needs a negative after it: あまり たかくない です, "not very expensive" (you\'ll meet that form next).',
+    ],
+    rules: [
+      { id: 'aj-r-na', q: 'Before a noun, a な-adjective like **すき** needs…', answer: '**な**', choices: ['**な**', '**の**', 'nothing'], why: 'すき な たべもの: な links a な-adjective to a noun.' },
+      { id: 'aj-r-i', q: 'Before a noun, an い-adjective like **おおきい**…', answer: 'goes straight before it', choices: ['goes straight before it', 'needs **な**', 'needs **の**'], why: 'おおきい へや. い-adjectives need nothing in between.' },
+      { id: 'aj-r-kirei', q: '**きれい** ends in い, but it is…', answer: 'a **な**-adjective', choices: ['a **な**-adjective', 'an **い**-adjective', 'a verb'], why: 'きれい な へや. Its い is part of the word, so it never changes.' },
+    ],
+  },
+
+  tai: {
+    more: [
+      '## How it is built',
+      'Take the ます form, drop ます, and add たい. What\'s left after dropping ます is the **stem**, which many patterns use.',
+      { table: [['ます form', 'stem', 'want to'], ['いきます', 'いき', 'いきたい'], ['のみます', 'のみ', 'のみたい'], ['します', 'し', 'したい'], ['きます (come)', 'き', 'きたい']], head: true },
+      '## たい changes like an い-adjective',
+      'Once you add たい, the result behaves like an い-adjective, so it changes its own ending. です only adds politeness.',
+      { table: [['', 'polite'], ['want to', 'いきたい です'], ['don\'t want to', 'いきたくない です'], ['wanted to', 'いきたかった です'], ['didn\'t want to', 'いきたくなかった です']], head: true },
+      'A very common mistake is **いきたい でした**. Like other い-adjectives, the past goes on たい itself: いきたかった です.',
+      '## Only about yourself (or "you" in a question)',
+      'Japanese treats someone else\'s wishes as something you can\'t know for sure. So **わたし は いきたい です** and **いきたい です か** are natural, but saying flatly that another person "wants to" sounds odd. For others, Japanese uses other patterns you\'ll meet later.',
+      '## Wanting a thing',
+      'たい is for wanting to **do** something. Wanting an **object** ("I want a new computer") uses a different word, **ほしい**: あたらしい パソコン が ほしい です.',
+      { tip: 'The thing you want to do can take を or が: すし を たべたい and すし が たべたい are both fine. を is more common in everyday speech.' },
+    ],
+    rules: [
+      { id: 'tai-r-make', q: 'To say "want to", the ます form drops **ます** and adds…', answer: '**たい**', choices: ['**たい**', '**ました**', '**ましょう**'], why: 'いきます → いきたい です, "I want to go".' },
+      { id: 'tai-r-past', q: '"I wanted to go" is…', answer: '**いきたかった です**', choices: ['**いきたかった です**', '**いきたい でした**', '**いきました たい**'], why: 'たい works like an い-adjective, so the past is on たい itself: たかった.' },
+      { id: 'tai-r-who', q: '**〜たい です** is normally said about…', answer: 'yourself, or "you" in a question', choices: ['yourself, or "you" in a question', 'anyone at all', 'only other people'], why: 'Japanese doesn\'t state other people\'s wishes as fact. Ask: なに を たべたい です か.' },
+    ],
+  },
+
+  'kara-made': {
+    grammar: ['kara', 'made', 'goro'],
+    more: [
+      '## Start and end points',
+      '**から** marks where or when something starts, and **まで** where or when it ends. They work for places and times alike, and either can appear without the other.',
+      { table: [['', 'Means'], ['九時[くじ] から', 'from nine'], ['三時[さんじ] まで', 'until three'], ['駅[えき] から 学校[がっこう] まで', 'from the station to school']], head: true },
+      'They can stand right before です: **しごと は 九時[くじ] から です**, "Work starts at nine."',
+      '## まで versus までに',
+      '**まで** is "until": the action goes on up to that point. **までに** is "by": a deadline. **五時[ごじ] まで はたらきます** is "I work until five". **五時[ごじ] までに 帰[かえ]ります** is "I\'ll be home by five".',
+      '## ごろ versus ぐらい',
+      'Both mean "about", but for different things. **ごろ** is for a **point** in time (around seven o\'clock). **ぐらい** is for an **amount** (about twenty minutes, about three people). ごろ usually replaces に, though 七時[しちじ] ごろ に is also heard.',
+      '## から also means "because"',
+      'After a reason, から means "because" or "so": **さむい です から 、 うち に います**, "It\'s cold, so I\'m staying home." The reason comes first, then から, then the result.',
+      { tip: 'から for "distance from" is used with words like ちかい and とおい: 駅[えき] から ちかい, "close to the station".' },
+    ],
+    rules: [
+      { id: 'km-r-kara', q: '**から** after a time or place means…', answer: 'from', choices: ['from', 'until', 'around'], why: '九時[くじ] から, "from nine". After a reason it can also mean "because".' },
+      { id: 'km-r-made', q: '**まで** after a time or place means…', answer: 'until, as far as', choices: ['until, as far as', 'from', 'around'], why: '三時[さんじ] まで, "until three". For a deadline ("by three") it is までに.' },
+      { id: 'km-r-goro', q: '"Around seven o\'clock" uses…', answer: '**ごろ**', choices: ['**ごろ**', '**ぐらい**', '**まで**'], why: 'ごろ is for points in time: 七時[しちじ] ごろ.' },
+      { id: 'km-r-gurai', q: '"About twenty minutes" uses…', answer: '**ぐらい**', choices: ['**ぐらい**', '**ごろ**', '**から**'], why: 'ぐらい is for amounts: 二十分[にじゅっぷん] ぐらい. ごろ is for clock times.' },
+    ],
+  },
+
+  invite: {
+    more: [
+      '## Why a negative question?',
+      'Asking **いっしょに いきます か** just asks for information: "Are you going (with us)?". Asking **いっしょに いきません か**, "Won\'t you come?", leaves the other person room to say no, which is why it sounds like a warm, polite invitation.',
+      { table: [['', 'Sounds like'], ['いきます か', 'Are you going?'], ['いきません か', 'Won\'t you come? (inviting)'], ['いきましょう', 'Let\'s go! (suggesting or agreeing)'], ['いきましょう か', 'Shall we go?']], head: true },
+      '## ましょう か: shall I?',
+      'Adding か to ましょう makes an offer or a soft suggestion: **もちましょう か**, "Shall I carry that?", **すこし やすみましょう か**, "Shall we take a short break?".',
+      '## Saying yes and no',
+      'Yes is easy: **いい です ね**, then the ましょう form. No is rarely said directly. People say **ちょっと…** ("it\'s a bit…") and let the sentence trail off, or give a reason: **あした は ちょっと…**, "Tomorrow is a bit…".',
+      { tip: 'With a group of friends, the plain "let\'s" is used instead: いこう, たべよう. You\'ll meet these in the plain forms lesson.' },
+    ],
+    rules: [
+      { id: 'inv-r-masenka', q: 'A gentle invitation ("Won\'t you…?") is…', answer: 'a negative question: **〜ません か**', choices: ['a negative question: **〜ません か**', 'a plain question: **〜ます か**', 'a past question: **〜ました か**'], why: '見[み]ません か sounds like a warm invitation. 見[み]ます か only asks for information.' },
+      { id: 'inv-r-mashou', q: 'For "let\'s…", **ます** becomes…', answer: '**ましょう**', choices: ['**ましょう**', '**ません**', '**ました**'], why: 'いきます → いきましょう, "let\'s go".' },
+      { id: 'inv-r-yes', q: 'A natural yes to **いっしょに いきません か**', answer: '**いい です ね 。 いきましょう**', choices: ['**いい です ね 。 いきましょう**', '**はい 、 いきません**', '**はい 、 いきました**'], why: 'Answer an invitation with ましょう. はい、いきません would mean "Yes, I won\'t go".' },
+    ],
+  },
+
+  'te-form': {
+    more: [
+      '## The full rule, by dictionary form',
+      'The lesson grouped verbs by the sound before ます. Here is the same rule using the dictionary form, which is how most textbooks teach it. Verbs like たべる and みる (る-verbs) just swap る for て. For the rest, the last sound decides:',
+      { table: [['Ends in', 'て-form', 'Example'], ['う, つ, る', 'って', 'かう → かって, まつ → まって, とる → とって'], ['む, ぶ, ぬ', 'んで', 'のむ → のんで, あそぶ → あそんで'], ['く', 'いて', 'かく → かいて'], ['ぐ', 'いで', 'およぐ → およいで'], ['す', 'して', 'はなす → はなして'], ['る-verbs', 'て', 'たべる → たべて, みる → みて']], head: true },
+      'Exceptions: **いく → いって**, **する → して**, **くる → きて**.',
+      { tip: 'Once you know the て-form, you know the た-form (the plain past) too: just change て to た and で to だ. のんで → のんだ, かいて → かいた.' },
+      '## 〜て ください: please do',
+      '**〜て ください** is a polite request. For "please don\'t", use the plain negative + **で ください**: **のまないで ください**, "please don\'t drink it". You\'ll meet the plain negative later.',
+      '## 〜て います: more than "-ing"',
+      'For action verbs, 〜て います is an action in progress: **ねて います**, "is sleeping". It also covers habits over a period: **日本語[にほんご] を べんきょうして います**, "I\'m studying Japanese (these days)".',
+      'For verbs of change it means the **result** is still there: **けっこん して います** is "is married", not "is getting married", and **しって います** is "I know". The action happened, and its state continues.',
+      { tip: 'In speech the い often drops: たべて います sounds like たべてます. Both are fine, the short one is more casual.' },
+    ],
+    rules: [
+      { id: 'te-r-mi', q: 'Verbs whose ます form ends in **みます** (のみます, やすみます) make the て-form with…', answer: '**んで**', choices: ['**んで**', '**って**', '**いて**'], why: 'のみます → のんで, やすみます → やすんで. The same goes for びます and にます.' },
+      { id: 'te-r-ki', q: 'The て-form of **かきます** (write) is…', answer: '**かいて**', choices: ['**かいて**', '**かって**', '**かきて**'], why: 'かきます, ききます, あるきます: the き becomes い + て. (いきます is the exception: いって.)' },
+      { id: 'te-r-iku', q: 'The odd one out: the て-form of **いきます** (go) is…', answer: '**いって**', choices: ['**いって**', '**いいて**', '**いきて**'], why: 'Other きます verbs become いて, but いきます becomes いって.' },
+      { id: 'te-r-kudasai', q: '**〜て ください** means…', answer: 'please do…', choices: ['please do…', 'is doing…', 'did…'], why: 'この くすり を のんで ください, "Please take this medicine".' },
+      { id: 'te-r-imasu', q: '**〜て います** means…', answer: 'is doing… (or an ongoing state)', choices: ['is doing… (or an ongoing state)', 'please do…', 'want to do…'], why: 'ねて います, "is sleeping". With some verbs it is a state: しって います, "I know".' },
+    ],
+  },
+
+  'adj-past': {
+    more: [
+      '## い-adjectives carry the tense themselves',
+      'With an い-adjective, the adjective changes and です just stays at the end for politeness. です never turns into でした here.',
+      { table: [['', 'い-adjective', 'な-adjective / noun'], ['is', 'たかい です', 'きれい です'], ['is not', 'たかくない です', 'きれい じゃありません'], ['was', 'たかかった です', 'きれい でした'], ['was not', 'たかくなかった です', 'きれい じゃありませんでした']], head: true },
+      'The pattern for い-adjectives: drop the final い and add **くない** (not), **かった** (was) or **くなかった** (wasn\'t).',
+      '## The most common mistake',
+      '**たかい でした** sounds wrong to Japanese ears, even though it looks logical. Put the past on the adjective: **たかかった です**.',
+      '## Two polite negatives',
+      'You\'ll also hear **たかくありません**, which is a little more formal than たかくない です. Both are correct.',
+      '## いい is irregular',
+      '**いい** (good) comes from an older word, **よい**, and all its changed forms use よ: **よくない**, **よかった**, **よくなかった**. いかった is a mistake.',
+      { tip: 'な-adjectives work exactly like nouns: げんき です / げんき じゃありません / げんき でした, just like 学生[がくせい] です.' },
+    ],
+    rules: [
+      { id: 'ap-r-past', q: 'For the past of an い-adjective, the final **い** becomes…', answer: '**かった**', choices: ['**かった**', '**くない**', '**でした**'], why: 'たかい → たかかった です, "was expensive".' },
+      { id: 'ap-r-neg', q: 'For "not" with an い-adjective, the final **い** becomes…', answer: '**くない**', choices: ['**くない**', '**かった**', '**じゃない**'], why: 'たかい → たかくない です, "isn\'t expensive".' },
+      { id: 'ap-r-mistake', q: '"It was expensive" is…', answer: '**たかかった です**', choices: ['**たかかった です**', '**たかい でした**', '**たかく でした**'], why: 'With い-adjectives the adjective carries the past. です doesn\'t become でした.' },
+      { id: 'ap-r-ii', q: '"It was good" (from **いい**) is…', answer: '**よかった です**', choices: ['**よかった です**', '**いかった です**', '**いい でした**'], why: 'いい changes with よ: よかった, よくない.' },
+      { id: 'ap-r-na', q: '"It was pretty" (**きれい**, a な-adjective) is…', answer: '**きれい でした**', choices: ['**きれい でした**', '**きれかった です**', '**きれいかった です**'], why: 'な-adjectives work like nouns: です → でした.' },
+    ],
+  },
+
+  'past-negative': {
+    more: [
+      '## One recipe for every kind of word',
+      'Take the polite negative and add **でした**. That works for verbs, nouns, な-adjectives, and ありません.',
+      { table: [['', 'not', 'did not / was not'], ['verb', 'いきません', 'いきませんでした'], ['noun / な', 'げんき じゃありません', 'げんき じゃありませんでした'], ['there is', 'ありません', 'ありませんでした'], ['い-adjective', 'たかくない です', 'たかくなかった です']], head: true },
+      'い-adjectives are the exception, as always: they change themselves (たかくなかった です).',
+      '## "Didn\'t" versus "haven\'t yet"',
+      'ませんでした is about a finished time: **きのう 、 あさごはん を たべませんでした**, "I didn\'t eat breakfast yesterday." For something that hasn\'t happened **yet** (and still might), Japanese uses **まだ** + 〜て いません: **まだ たべて いません**, "I haven\'t eaten yet."',
+      '## Answering questions',
+      'To answer no to a past question, use the past negative: **しゅくだい を しました か**, "Did you do your homework?" → **いいえ 、 しませんでした**.',
+      { tip: 'The plain past negative is なかった: いかなかった, "didn\'t go". It\'s what friends say, and what goes inside longer sentences.' },
+    ],
+    rules: [
+      { id: 'pn-r-verb', q: 'Polite "didn\'t" for a verb ends in…', answer: '**ませんでした**', choices: ['**ませんでした**', '**ました**', '**ません**'], why: 'Add でした to the negative: およぎません → およぎませんでした.' },
+      { id: 'pn-r-noun', q: '"Wasn\'t well" (**げんき**, a な-adjective) is **げんき**…', answer: '**じゃありませんでした**', choices: ['**じゃありませんでした**', '**ませんでした**', '**でした**'], why: 'じゃありません + でした. ませんでした is for verbs.' },
+      { id: 'pn-r-arimasen', q: '"There was no time" is **じかん が**…', answer: '**ありませんでした**', choices: ['**ありませんでした**', '**いませんでした**', '**ありました**'], why: 'Time is a thing, so あります. Its past negative is ありませんでした.' },
+    ],
+  },
+
+  comparisons: {
+    grammar: ['yori'],
+    more: [
+      '## Asking about two things',
+      '**A と B と どちら が 〜 です か** is "Which is more ~, A or B?". **どちら** is for choosing between **two**. In casual speech it shortens to **どっち**.',
+      '## Answering: ほう and より',
+      '**の ほう が** marks the winner ("the side of B"), and **より** marks the loser ("than A"). Because each word has its particle, the order is flexible:',
+      { table: [['', 'Means'], ['B の ほう が すき です', 'I like B better.'], ['A より B の ほう が すき です', 'I like B better than A.'], ['B は A より さむい です', 'B is colder than A.']], head: true },
+      'The last pattern, **B は A より 〜**, is the usual way to state a comparison as a fact, without ほう.',
+      '## The most',
+      'For three or more, say the group with **の 中[なか] で**, and use **いちばん** ("number one"). The question word changes with what you are choosing: **なに** (what), **どれ** (which thing), **だれ** (who), **どこ** (where), **いつ** (when).',
+      { ex: 'でも 、 一年[いちねん] の 中[なか] で 、 はる が いちばん すき です 。', en: 'But of the whole year, I like spring best.' },
+      '## The same',
+      'For "about the same", use **おなじ ぐらい**: **なつ と ふゆ は おなじ ぐらい すき です**, "I like summer and winter about the same."',
+      { tip: 'Japanese adjectives don\'t have "-er" or "-est" forms. さむい stays さむい: より, ほう and いちばん do the comparing.' },
+    ],
+    rules: [
+      { id: 'cmp-r-yori', q: '**より** goes after…', answer: 'the thing that loses ("than")', choices: ['the thing that loses ("than")', 'the thing that wins', 'the whole group'], why: 'ふゆ より なつ の ほう が すき: winter is the "than" side.' },
+      { id: 'cmp-r-hou', q: 'In **B の ほう が すき です**, B is…', answer: 'the one you like more', choices: ['the one you like more', 'the one you like less', 'the group'], why: 'ほう ("side") marks the winner.' },
+      { id: 'cmp-r-ichiban', q: '"The most" (of a group) is…', answer: '**いちばん**', choices: ['**いちばん**', '**より**', '**ほう**'], why: 'はる が いちばん すき です, with the group said as 〜の 中[なか] で.' },
+      { id: 'cmp-r-dochira', q: 'To ask "which one, A or B?", use…', answer: '**どちら**', choices: ['**どちら**', '**いちばん**', '**より**'], why: 'A と B と どちら が 〜 です か. どちら is for two choices.' },
+    ],
+  },
+
+  'ta-koto': {
+    more: [
+      '## Experience, not an event',
+      '**〜た こと が あります** says that something has happened at least once in your life. It isn\'t about a specific time. Compare:',
+      { table: [['', 'Means'], ['きのう すし を たべました', 'I ate sushi yesterday. (an event)'], ['すし を たべた こと が あります', 'I\'ve had sushi before. (an experience)']], head: true },
+      'Because it is about experience in general, don\'t add a specific recent time like きのう. "I have eaten sushi yesterday" sounds as odd in Japanese as in English.',
+      '## What こと is doing',
+      '**こと** means "thing" or "fact". It turns the verb phrase into a noun: "the fact of having eaten sushi". Then **が あります** says that fact exists. Verbs before こと (and before any noun) must be **plain**, which is why the た-form is used, not ました.',
+      '## Making the た-form',
+      'It is the て-form with the last sound changed: て → た, で → だ.',
+      { table: [['ます form', 'て-form', 'た-form'], ['のります', 'のって', 'のった'], ['のみます', 'のんで', 'のんだ'], ['いきます', 'いって', 'いった'], ['します', 'して', 'した']], head: true },
+      '## How often',
+      '**いちど** (once), **なんど も** (many times), and for never, **いちど も 〜 ありません** (not even once).',
+    ],
+    rules: [
+      { id: 'tk-r-form', q: 'Before **こと が あります**, the verb is in the…', answer: 'plain past (the た-form)', choices: ['plain past (the た-form)', 'ます form', 'て-form'], why: 'のった こと が あります. Verbs before a noun like こと are always plain.' },
+      { id: 'tk-r-ta', q: 'The た-form of a verb whose て-form is **のんで** is…', answer: '**のんだ**', choices: ['**のんだ**', '**のんた**', '**のみた**'], why: 'て → た, but で → だ: のんで → のんだ.' },
+      { id: 'tk-r-never', q: '"I\'ve never been" ends with **いった**…', answer: '**こと が ありません**', choices: ['**こと が ありません**', '**こと が あります**', '**こと です**'], why: 'ありません makes it "there is no experience of…".' },
+      { id: 'tk-r-use', q: '**〜た こと が あります** is for…', answer: 'something you have done at some point in your life', choices: ['something you have done at some point in your life', 'something you did yesterday', 'something you plan to do'], why: 'It is about experience, so it doesn\'t go with a specific time like きのう.' },
+    ],
+  },
+
+  'te-steps': {
+    grammar: ['gurai'],
+    more: [
+      '## Only the last verb decides',
+      'In a chain of て-forms, the て-forms themselves have no tense and no politeness. The final verb sets both for the whole sentence.',
+      { table: [['', 'Means'], ['おきて 、 シャワー を あびて 、 でかけます', 'I get up, shower and go out.'], ['おきて 、 シャワー を あびて 、 でかけました', 'I got up, showered and went out.']], head: true },
+      '## Order matters',
+      'て-form chains follow the order things happen. To stress "after doing A, then B", use **〜て から**: **しゅくだい を して から 、 あそびます**, "I\'ll play after I do my homework."',
+      '## Words for steps',
+      'Instructions often use **まず** (first), **つぎ に** (next), **それから** (and then) and **さいご に** (finally).',
+      { ex: 'まず 、 にんじん と たまねぎ と じゃがいも を きって ください 。', en: 'First, please cut the carrots, onions and potatoes.' },
+      '## ぐらい and ごろ again',
+      '**ぐらい** goes after an amount: 二十分[にじゅっぷん] ぐらい (about twenty minutes), 三人[さんにん] ぐらい (about three people). For a clock time, use ごろ.',
+      { tip: 'The て-form can also join adjectives: い-adjectives use くて (やすくて おいしい, "cheap and tasty"), and な-adjectives and nouns use で (きれい で しずか, "pretty and quiet").' },
+    ],
+    rules: [
+      { id: 'st-r-tense', q: 'In **A-て 、 B-ました**, which verb shows that it was in the past?', answer: 'only the last one', choices: ['only the last one', 'only the first one', 'both of them'], why: 'て-forms have no tense. The last verb sets it for the whole chain.' },
+      { id: 'st-r-order', q: 'Actions joined with て-forms are in…', answer: 'the order they happen', choices: ['the order they happen', 'any order', 'the reverse order'], why: 'いれて 、 いためます: first put in, then fry.' },
+      { id: 'st-r-gurai', q: '"About twenty minutes" is **二十分[にじゅっぷん]**…', answer: '**ぐらい**', choices: ['**ぐらい**', '**ごろ**', '**まで**'], why: 'ぐらい is "about" with amounts. ごろ is for clock times.' },
+    ],
+  },
+
+  'nagara-tari': {
+    more: [
+      '## ながら: one person, two actions',
+      '**ながら** means "while", for **one person** doing two things at once. Add it to the stem (the ます form without ます). The main action, the one that matters more, comes **last** and carries the tense.',
+      { table: [['', 'Means'], ['おんがく を ききながら べんきょうします', 'I study while listening to music.'], ['べんきょうしながら おんがく を ききます', 'I listen to music while studying.']], head: true },
+      'The two sentences describe the same scene but put the focus on different actions. For two different people ("while she sleeps, I read"), Japanese uses a different pattern (あいだ).',
+      '## たり…たり: a sample, not a full list',
+      '**〜たり 〜たり します** gives examples of what you do: "things like A and B". It suggests there may be more. Make it from the た-form plus り.',
+      { table: [['ます form', 'た-form', 'たり'], ['よみます', 'よんだ', 'よんだり'], ['見[み]ます', '見[み]た', '見[み]たり'], ['します', 'した', 'したり'], ['いきます', 'いった', 'いったり']], head: true },
+      'The list always ends with a form of **する**, and that します carries the tense and politeness: しました for the past, したい です for "want to", and so on. Forgetting the final します is the most common mistake.',
+      { tip: 'Sometimes only one たり is used, to mean "doing things like…": しゅうまつ は 本[ほん] を よんだり します, "On weekends I do things like read."' },
+    ],
+    rules: [
+      { id: 'ng-r-make', q: 'To make **ながら** ("while"), take the ます form and…', answer: 'drop **ます**, add **ながら**', choices: ['drop **ます**, add **ながら**', 'add **ながら** after **ます**', 'use the て-form + **ながら**'], why: 'ききます → ききながら.' },
+      { id: 'ng-r-main', q: 'In **A-ながら B**, the main action is…', answer: 'B, the one at the end', choices: ['B, the one at the end', 'A, the one with ながら', 'neither, they are equal'], why: 'おんがく を ききながら べんきょうします: studying is the main action.' },
+      { id: 'tr-r-end', q: 'A **〜たり 〜たり** list ends with…', answer: 'a form of **する** (します, しました)', choices: ['a form of **する** (します, しました)', 'nothing', '**です**'], why: 'よんだり 、 見[み]たり **しました**. The final する carries the tense.' },
+      { id: 'tr-r-make', q: 'The たり form of **よみます** is…', answer: '**よんだり**', choices: ['**よんだり**', '**よみたり**', '**よんたり**'], why: 'From the た-form: よむ → よんだ → よんだり.' },
+    ],
+  },
+
+  'plain-forms': {
+    grammar: ['da'],
+    more: [
+      '## The four plain shapes',
+      'Every verb has four basic plain forms. The dictionary form is the plain present.',
+      { table: [['', 'たべる', 'のむ', 'する', 'くる'], ['do', 'たべる', 'のむ', 'する', 'くる'], ['don\'t', 'たべない', 'のまない', 'しない', 'こない'], ['did', 'たべた', 'のんだ', 'した', 'きた'], ['didn\'t', 'たべなかった', 'のまなかった', 'しなかった', 'こなかった']], head: true },
+      '## Making ない',
+      'る-verbs drop る and add ない. Other verbs change the last u-sound to an a-sound: **のむ → のまない**, **いく → いかない**. Verbs ending in う use わ: **かう → かわない**. And the odd one: **ある → ない**.',
+      { tip: 'The ない form ends in い, so it changes like an い-adjective: のまない → のまなかった ("didn\'t drink").' },
+      '## Casual "let\'s"',
+      'The plain "let\'s" (volitional) ends in う: る-verbs use よう (**たべよう**), others change the last sound to the お-row + う (**いく → いこう**, **のむ → のもう**). **する → しよう**, **くる → こよう**.',
+      '## です becomes だ, or disappears',
+      'The plain form of です is **だ**. In casual speech it is often dropped, especially in questions: **ひま ？** is "Are you free?". After an い-adjective there is never a だ: **たかい ！**, not たかい だ.',
+      'Casual questions also drop か and use rising intonation instead. A plain sentence ending in か can sound rough.',
+      '## Where you need plain forms in polite speech',
+      'Even in a polite sentence, verbs in the middle are plain. That includes before **こと**, **ほう が いい**, **かもしれません**, **ん です**, **まえ に**, and before a noun the verb describes: **わたし が よむ 本[ほん]**, "the book I read".',
+    ],
+    rules: [
+      { id: 'pl-r-aru', q: 'The plain negative of **ある** (there is) is…', answer: '**ない**', choices: ['**ない**', '**あらない**', '**ありない**'], why: 'ある is irregular: ある → ない, ありません → ない.' },
+      { id: 'pl-r-nai', q: 'Plain "don\'t drink" (from **のむ**) is…', answer: '**のまない**', choices: ['**のまない**', '**のみない**', '**のむない**'], why: 'The last u-sound becomes an a-sound: む → ま + ない.' },
+      { id: 'pl-r-iku', q: 'The plain "let\'s go" (for **いきましょう**) is…', answer: '**いこう**', choices: ['**いこう**', '**いきよう**', '**いくう**'], why: 'く → こ + う. る-verbs use よう: たべよう.' },
+      { id: 'pl-r-where', q: 'Before **ほう が いい** or **かもしれません**, a verb is…', answer: 'plain, even in a polite sentence', choices: ['plain, even in a polite sentence', 'in the ます form', 'in the て-form'], why: 'のまない ほう が いい です. Only the end of the sentence shows politeness.' },
+    ],
+  },
+
+  potential: {
+    more: [
+      '## Two rules and two irregulars',
+      { table: [['Type', 'Rule', 'Example'], ['most verbs', 'last u-sound → e-sound + る', 'よむ → よめる, かく → かける, はなす → はなせる'], ['る-verbs', 'る → られる', 'たべる → たべられる, みる → みられる'], ['する', 'できる', 'できる'], ['くる', 'こられる', 'こられる']], head: true },
+      'The new verb is a regular る-verb, so it has all the usual forms: **よめます**, **よめません**, **よめない**, **よめた**.',
+      '## を often becomes が',
+      'Because "can do" describes an ability rather than an action, the thing you can do usually takes **が**: **ギター が ひけます**. You will also hear を, especially with longer sentences, so don\'t worry if you see both.',
+      '## Spoken shortcuts',
+      'In casual speech many people drop the ら in る-verbs: **たべれる**, **みれる**. It is very common but still counts as informal, so the textbook form is たべられる.',
+      '## Verbs that already mean "can"',
+      'Some verbs already include the idea of ability and have no potential form of their own: **わかる** (understand), **見[み]える** (be visible, can see), **きこえる** (be audible). **できる** is also its own verb: **日本語[にほんご] が できます**, "I can speak Japanese".',
+      { tip: 'Another way to say "can" is the dictionary form + こと が できます: よむ こと が できます. It means the same as よめます but sounds more formal.' },
+    ],
+    rules: [
+      { id: 'pot-r-yomu', q: '"Can read" (from **よみます**) is…', answer: '**よめます**', choices: ['**よめます**', '**よまれます**', '**よみられます**'], why: 'Most verbs move the last sound to the え-row: よむ → よめる → よめます.' },
+      { id: 'pot-r-taberu', q: '"Can eat" (from **たべます**) is…', answer: '**たべられます**', choices: ['**たべられます**', '**たべめます**', '**たべけます**'], why: 'る-verbs add られ: たべる → たべられる.' },
+      { id: 'pot-r-suru', q: '"Can do" (from **します**) is…', answer: '**できます**', choices: ['**できます**', '**しれます**', '**しめます**'], why: 'する has its own potential: できる.' },
+      { id: 'pot-r-ga', q: 'With a "can" verb, the thing you can do usually takes…', answer: '**が**', choices: ['**が**', '**で**', '**に**'], why: 'ギター が ひけます. を is also heard, but が is the standard.' },
+    ],
+  },
+
+  kamoshiremasen: {
+    grammar: ['kamoshiremasen', 'deshou'],
+    more: [
+      '## How sure are you?',
+      { table: [['', 'How sure', 'Example'], ['です / plain', 'certain', 'あめ です'], ['でしょう', 'probably', 'あめ でしょう'], ['かもしれません', 'maybe, might', 'あめ かもしれません']], head: true },
+      '**でしょう** is a confident guess, typical of weather forecasts. **かもしれません** leaves it open: it might, or it might not.',
+      '## What goes before them',
+      'Both attach to plain forms. Verbs and い-adjectives go straight before them: **来[く]る かもしれません**, **さむい でしょう**. Nouns and な-adjectives drop だ: **あめ かもしれません**, **ひま でしょう**, never あめ だ かもしれません.',
+      '## でしょう as "right?"',
+      'With a rising tone, **でしょう** (often shortened to でしょ) checks that the listener agrees: **たのしかった でしょう ？**, "That was fun, right?".',
+      '## Casual versions',
+      'Friends say **かもしれない**, or just **かも**: **あめ かも**, "might rain". The casual でしょう is **だろう**.',
+      { tip: 'Talking about your own plans, かもしれません softens things politely: いけない かもしれません, "I might not be able to go".' },
+    ],
+    rules: [
+      { id: 'ks-r-sure', q: 'Which sounds more sure that it will happen?', answer: '**でしょう**', choices: ['**でしょう**', '**かもしれません**'], why: 'でしょう is "probably". かもしれません is "might": quite unsure.' },
+      { id: 'ks-r-plain', q: 'Before **かもしれません**, a verb is…', answer: 'plain: **来[く]る**', choices: ['plain: **来[く]る**', 'polite: **来[き]ます**', 'the て-form: **来[き]て**'], why: 'たいふう が 来[く]る かもしれません.' },
+      { id: 'ks-r-noun', q: '"It might be rain" is…', answer: '**あめ かもしれません**', choices: ['**あめ かもしれません**', '**あめ だ かもしれません**', '**あめ です かもしれません**'], why: 'Nouns go straight before かもしれません, with no だ or です.' },
+    ],
+  },
+
+  tara: {
+    grammar: ['dattara'],
+    more: [
+      '## Built from the past, but not about the past',
+      '〜たら looks like the past because it means "once A has happened": the condition is pictured as complete. The sentence itself can be about the future.',
+      { table: [['', 'If / when'], ['verb', 'いったら, たべたら'], ['negative', 'いかなかったら (if I don\'t go)'], ['い-adjective', 'さむかったら'], ['noun / な', 'あめ だったら, ひま だったら']], head: true },
+      '## "If" and "when"',
+      'たら covers both. Whether it is "if" or "when" depends on whether A is sure to happen. **あした はれたら** is "if it\'s sunny tomorrow" (maybe). **うち に 帰[かえ]ったら 、 でんわ します** is "when I get home, I\'ll call" (it will happen).',
+      'Adding **もし** at the start makes it a clear "if": もし たからくじ が あたったら…, "If I won the lottery…".',
+      '## With a past ending: a discovery',
+      'When the second half is in the past, たら tells what you found when you did something: **まど を あけたら 、 ゆき が ふって いました**, "When I opened the window, it was snowing."',
+      '## Other ways to say "if"',
+      'Japanese has several "if" patterns (ば, と, なら). たら is the most all-purpose one in conversation, so it is the one to learn first.',
+    ],
+    rules: [
+      { id: 'tara-r-make', q: 'To make an "if" with **たら**, start from the…', answer: 'plain past (the た-form)', choices: ['plain past (the た-form)', 'dictionary form', 'ます form'], why: 'はれた → はれたら, ふった → ふったら.' },
+      { id: 'tara-r-noun', q: '"If it\'s rain" (a noun) is…', answer: '**あめ だったら**', choices: ['**あめ だったら**', '**あめ たら**', '**あめ かったら**'], why: 'Nouns and な-adjectives use だったら.' },
+      { id: 'tara-r-when', q: 'In **うち に 帰[かえ]ったら 、 でんわ します**, たら means…', answer: 'when (once I\'m home)', choices: ['when (once I\'m home)', 'because', 'before'], why: 'たら is "if" for things that may happen, and "when" for things that will.' },
+    ],
+  },
+
+  'n-desu': {
+    grammar: ['n'],
+    more: [
+      '## Adding the story behind it',
+      'A plain statement just gives the facts. Adding **ん です** presents it as an explanation, or asks for one. Compare:',
+      { table: [['', 'Feels like'], ['いきません', 'I\'m not going.'], ['いかない ん です', 'I\'m not going, you see. (there\'s a reason)'], ['どこ へ いきます か', 'Where are you going?'], ['どこ へ いく ん です か', 'So where are you off to? (I noticed you\'re leaving)']], head: true },
+      '## How to attach it',
+      'Verbs and い-adjectives are plain: **なくした ん です**, **さむい ん です**. Nouns and な-adjectives add な: **学生[がくせい] な ん です**, **ひま な ん です**. In the past: **ひま だった ん です**.',
+      'In writing and formal speech it appears as **の です**. In casual speech it is **んだ**, or **の？** for questions.',
+      '## A soft lead-in',
+      '**〜ん です が 、…** sets up a request gently: **すみません 、 ちょっと ききたい ん です が…**, "Excuse me, I\'d like to ask something…". The request is often left unsaid.',
+      '## Don\'t overdo it',
+      'Using ん です in every sentence sounds as if you are always explaining yourself or pressing for answers. Use it when there is a situation to explain or something you noticed.',
+    ],
+    rules: [
+      { id: 'nd-r-use', q: '**〜ん です** is used to…', answer: 'explain, or ask for the story behind something', choices: ['explain, or ask for the story behind something', 'put a verb in the past', 'invite someone'], why: 'なにか あった ん です か, "Did something happen?" (I can see something\'s up).' },
+      { id: 'nd-r-plain', q: 'Before **ん です**, a verb is…', answer: 'plain: **なくした**', choices: ['plain: **なくした**', 'polite: **なくしました**', 'the て-form: **なくして**'], why: 'さいふ を なくした ん です.' },
+      { id: 'nd-r-na', q: '"I\'m free, you see" (**ひま**, a な-adjective) is…', answer: '**ひま な ん です**', choices: ['**ひま な ん です**', '**ひま ん です**', '**ひま だ ん です**'], why: 'Nouns and な-adjectives add な before ん です.' },
+    ],
+  },
+
+  'te-mo-ii': {
+    grammar: ['ikemasen'],
+    more: [
+      '## "Even if I do it, is it fine?"',
+      'Literally, **〜て も いい です か** is "Even if I do…, is it good?". **も** here means "even if". That is why the て-form is needed.',
+      '## Answering',
+      { table: [['', 'Means'], ['はい 、 どうぞ', 'Yes, go ahead. (the most natural yes)'], ['はい 、 〜て も いい です よ', 'Yes, you may…'], ['すみません 、 ちょっと…', 'Sorry, that\'s a bit… (a soft no)'], ['〜て は いけません', 'You must not… (a rule)']], head: true },
+      '**〜て は いけません** is strong. It is for rules, signs and teachers, not for refusing a friend. In casual speech it shortens to **〜ちゃ だめ**: **とっちゃ だめ**, "don\'t take (photos)".',
+      '## "You don\'t have to"',
+      'The plain negative + **なくて も いい です** means "it\'s fine even if you don\'t": **くつ を ぬがなくて も いい です**, "You don\'t have to take off your shoes."',
+      { tip: 'If the て-form is shaky, check the て-form lesson: おく → おいて, およぐ → およいで, つかう → つかって, とる → とって.' },
+    ],
+    rules: [
+      { id: 'tmi-r-ask', q: 'To ask "May I…?", take the て-form and add…', answer: '**も いい です か**', choices: ['**も いい です か**', '**ください**', '**います か**'], why: 'おいて も いい です か, "May I leave it here?".' },
+      { id: 'tmi-r-not', q: 'For a rule, "you must not…", take the て-form and add…', answer: '**は いけません**', choices: ['**は いけません**', '**も いい です**', '**ください**'], why: 'はなして は いけません, "You must not talk."' },
+      { id: 'tmi-r-yes', q: 'The most natural short "yes, go ahead" is…', answer: '**どうぞ**', choices: ['**どうぞ**', '**ちょっと…**', '**いけません**'], why: 'はい、どうぞ. ちょっと… is a soft no, いけません a firm one.' },
+    ],
+  },
+
+  'mae-ato': {
+    more: [
+      '## Why the verb forms differ',
+      'At the moment you do the main action, the "before" action **hasn\'t happened yet**, so it uses the dictionary (non-past) form. The "after" action **has already happened**, so it uses the た-form. This doesn\'t change with the tense of the sentence:',
+      { table: [['', 'Means'], ['ねる まえ に 、 は を みがきます', 'Before going to bed, I brush my teeth.'], ['ねる まえ に 、 は を みがきました', 'Before going to bed, I brushed my teeth.'], ['たべた あと で 、 でかけます', 'After eating, I\'ll go out.']], head: true },
+      'So **たべた まえ に** and **たべる あと で** are both mistakes, even in a past story.',
+      '## With nouns and amounts of time',
+      'A noun takes **の**: **しごと の まえ に**, **ひるごはん の あと で**. An amount of time goes straight before まえ, with no の: **三日[みっか] まえ** is "three days ago".',
+      '## あとで on its own',
+      '**あと で** alone means "later": **じゃあ 、 あと で**, "See you later".',
+      { tip: '〜て から ("after doing, then…") is close to 〜た あと で. て から stresses the order more, あと で stresses the time after.' },
+    ],
+    rules: [
+      { id: 'ma-r-mae', q: 'Before **まえ に**, a verb is always in the…', answer: 'dictionary form', choices: ['dictionary form', 'た-form', 'ます form'], why: 'たべる まえ に, even in a past sentence: the action hadn\'t happened yet.' },
+      { id: 'ma-r-ato', q: 'Before **あと で**, a verb is always in the…', answer: 'た-form', choices: ['た-form', 'dictionary form', 'ます form'], why: 'たべた あと で: the action is already done.' },
+      { id: 'ma-r-noun', q: '"After lunch" is **ひるごはん**…', answer: '**の あと で**', choices: ['**の あと で**', '**あと で**', '**た あと で**'], why: 'Nouns take の before まえ and あと.' },
+    ],
+  },
+};

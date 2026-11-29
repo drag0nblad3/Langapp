@@ -11,7 +11,7 @@ Hibi has no AI built in. New words and stories are written in a Claude Code sess
 
 ## Rules (for whoever writes content)
 
-- **Never rename, remove or reorder published ids**: word ids, story ids, letter units, story lines, lesson ids, drill ids, kanji, or verb forms. Saved cards point to them (`r:<wordId>`, `p:<wordId>`, `s:<storyId>:<lineIndex>`, `l:<storyId>:<lineIndex>`, `g:<drillId>`, `c:<wordId>:<form>`, `h:<kanji>`, `a:<wordId>` (hear it), `b:<storyId>:<lineIndex>` (build the sentence)). Fixing a typo inside a line is fine. Append new lines at the end of a story only. `ids.lock.json` enforces this.
+- **Never rename, remove or reorder published ids**: word ids, story ids, letter units, story lines, lesson ids, drill ids, rule ids, kanji, or verb forms. Saved cards point to them (`r:<wordId>`, `p:<wordId>`, `s:<storyId>:<lineIndex>`, `l:<storyId>:<lineIndex>`, `g:<drillId>`, `c:<wordId>:<form>`, `h:<kanji>`, `a:<wordId>` (hear it), `b:<storyId>:<lineIndex>` (build the sentence), `u:<ruleId>` (rule card)). Fixing a typo inside a line is fine. Append new lines at the end of a story only. `ids.lock.json` enforces this.
 - **Add new content as a new pack file** (`js/langs/<lang>/content/NN-topic.js`) and append it to `content` in `js/langs/<lang>/index.js`. Don't grow old packs, except to fix mistakes.
 - **New forms of old words** go in the new pack's `moreForms` (`{ wordId: { form: gloss } }`), not in the old pack. The validator warns when two entries claim the same text, because a plain story token can then only reach one of them.
 - **Every story token must resolve** to a word, a conjugated `form` of a word, a grammar entry, `=name`, or an inline `="gloss"`. Keep one-off glosses rare: if a word is useful, add it to the vocab.
@@ -22,6 +22,7 @@ Hibi has no AI built in. New words and stories are written in a Claude Code sess
   - Japanese: polite です/ます style at beginner level, furigana on every kanji, katakana for loanwords, readings in kana only.
   - Spanish: Latin American usage (ustedes, not vosotros; pesos). Nouns are stored with their article (`el libro`) and list their bare and plural shapes in `forms`. Every conjugated verb or inflected adjective in a story must appear in that word's `forms`. Mark nouns that take either article (`el/la estudiante`) with `anyGender: true`.
 - **Grammar lessons** go in the pack's `lessons`, one per grammar point, each linked to the story that shows it best (the lesson opens once the learner has started half of that story's words). Drill sentences should come from stories or reuse their words, every token must resolve, and the wrong choices must be clearly wrong given the English line (no second correct answer).
+- **Rule cards and in-depth notes**: every lesson should also have `rules` (2 to 5 multiple-choice cards that test the rule itself, not one sentence: "For the past, ます becomes…", "After quiero, the verb is…") and `more` (an in-depth explanation: how it works, exceptions, common mistakes, nearby grammar it gets confused with). Rule cards join reviews when the lesson is finished. `more` is what the **Explain more** button shows on rule, fill-in and conjugation cards, the New form screen and the look-up sheet. `grammar: ['wa', …]` links grammar entries to the lesson, so tapping one in a story offers Explain more too. Lessons published before rule cards keep theirs in `js/langs/<lang>/rules.js` (`lessonExtras`); put them in the lesson itself for new lessons. Rule choices must have exactly one right answer, including colloquial or regional forms (no voseo or ら-抜き shapes as wrong choices).
 - **Conjugation cards** are made automatically from verb `forms` (and Japanese い-adjectives, see `conjugates` in the pack), so every form needs an accurate English gloss like `'ate (polite)'` or `'I travelled'`. A few join the learner's reviews each day once they know the verb **and have been taught the form**: the pack's `formLesson(word, form, gloss)` names the grammar lesson that teaches it (the card waits for that lesson), returns `null` when no lesson covers it (the card waits until the learner has read a story using that form), or `false` for shapes not worth a card (a bare stem). When a new lesson teaches a new kind of form, extend `formLesson` so those forms point to it. Each new conjugation card is shown once as a "New form" screen before it is asked.
 - **Kanji (Japanese)**: every kanji used in a word needs an entry in `js/langs/ja/kanji.js` (meaning, on and kun readings). The validator lists any that are missing. Never remove one: saved cards are `h:<kanji>`.
 - **Vocab order is teaching order.** A word only unlocks once its letters (kana) are learned, so the order mostly matters among words that are already unlocked. Put high-frequency words first.
@@ -75,6 +76,14 @@ const lessons = [
       { table: [['Polite', 'Plain'], ['あります', 'ある']], head: true },            // cells take ruby
       { tip: 'A short side note.' },
     ],
+    // In-depth notes for "Explain more". Same blocks as body; "## " starts a heading.
+    more: ['## まで versus までに', 'まで is "until". までに is "by" (a deadline).'],
+    // Rule cards (u:<ruleId>): a question about the rule itself. **bold** marks target-language text.
+    rules: [
+      { id: 'km-r-made', q: '**まで** after a time means…', answer: 'until', choices: ['until', 'from', 'around'],
+        why: 'Shown after answering.' },
+    ],
+    grammar: ['kara', 'made'],     // grammar entries this lesson explains
     drills: [
       { id: 'km-kara', q: '駅[えき] ___ あるきます 。', en: 'I walk from the station.', answer: 'から',
         choices: ['から', 'まで', 'に'], note: 'Shown after answering.' },  // exactly one ___

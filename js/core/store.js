@@ -70,7 +70,7 @@ export function addTime(ms) {
 // ---- card helpers -------------------------------------------------------
 
 export function cardKind(id) {
-  return { k: 'letter', r: 'recognize', p: 'produce', s: 'sentence', g: 'grammar', l: 'listen', c: 'conjugate', h: 'glyph', a: 'hear', b: 'build' }[id[0]];
+  return { k: 'letter', r: 'recognize', p: 'produce', s: 'sentence', g: 'grammar', l: 'listen', c: 'conjugate', h: 'glyph', a: 'hear', b: 'build', u: 'rule' }[id[0]];
 }
 export const letterCardId = (kana) => `k:${kana}`;
 export const recogId = (wordId) => `r:${wordId}`;
@@ -82,6 +82,7 @@ export const conjId = (wordId, form) => `c:${wordId}:${form}`;
 export const glyphId = (char) => `h:${char}`;
 export const hearId = (wordId) => `a:${wordId}`;
 export const buildId = (storyId, line) => `b:${storyId}:${line}`;
+export const ruleCardId = (ruleId) => `u:${ruleId}`;
 
 /** Word cards that can turn into leeches: meaning, say it, hear it. */
 const LEECH_KINDS = ['r', 'p', 'a'];
@@ -221,6 +222,7 @@ const LISTEN_PER_DAY = 3;
 const CONJ_PER_DAY = 4;
 const HEAR_PER_DAY = 4;
 const BUILD_PER_DAY = 3;
+const RULES_PER_DAY = 3; // rule cards for lessons finished before rule cards existed
 const BUILD_MIN = 3; // words in a sentence to build
 const BUILD_MAX = 10;
 
@@ -308,6 +310,18 @@ export function addDailyExtras() {
       d.buildAdded = (d.buildAdded || 0) + 1;
       changed = true;
     });
+  }
+  // Rule cards of lessons you finished before they were written, a few a day.
+  for (const l of LESSON_LIST) {
+    if ((d.rulesAdded || 0) >= RULES_PER_DAY) break;
+    if (!lessonDone(l.id)) continue;
+    for (const r of l.rules) {
+      if ((d.rulesAdded || 0) >= RULES_PER_DAY) break;
+      if (state.cards[ruleCardId(r.id)]) continue;
+      introduce(ruleCardId(r.id), { countNew: false });
+      d.rulesAdded = (d.rulesAdded || 0) + 1;
+      changed = true;
+    }
   }
   if (changed) save();
 }
@@ -514,9 +528,14 @@ export function completeLesson(id) {
   if (!lesson) return 0;
   (state.lessons ||= {})[id] = { done: Date.now() };
   let added = 0;
-  for (const d of lesson.drills) {
-    if (!state.cards[drillCardId(d.id)]) { introduce(drillCardId(d.id), { countNew: false }); added++; }
+  for (const id of lessonCardIds(lesson)) {
+    if (!state.cards[id]) { introduce(id, { countNew: false }); added++; }
   }
   save();
   return added;
+}
+
+/** A lesson's practice cards: its fill-in drills, then its rule cards. */
+export function lessonCardIds(lesson) {
+  return [...lesson.drills.map((d) => drillCardId(d.id)), ...lesson.rules.map((r) => ruleCardId(r.id))];
 }
