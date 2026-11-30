@@ -3,7 +3,7 @@ import { Rating, describeInterval as describeIntervalFor, recall } from './srs.j
 import { speak as speakRaw, listen, record, similarity, languageVoices, setVoice, setMixVoices, setSpeechLang, recognitionAvailable, ttsAvailable } from './speech.js';
 import {
   initContent, PACK, LETTER_GROUPS, LETTER_BY_UNIT, CONFUSE, WORDS, WORD_BY_ID, GRAMMAR_BY_ID,
-  STORY_LIST, STORY_BY_ID, LESSON_LIST, LESSON_BY_ID, DRILL_BY_ID, GLYPHS, GLYPH_BY_CHAR, exampleFor, examplesFor, formExample, drillForms,
+  STORY_LIST, STORY_BY_ID, LESSON_LIST, LESSON_BY_ID, DRILL_BY_ID, RULE_BY_ID, GRAMMAR_LESSON, GLYPHS, GLYPH_BY_CHAR, exampleFor, examplesFor, formExample, drillForms,
   wordUnits, romanize, parseRuby,
 } from './content.js';
 import { LANGUAGES, DEFAULT_LANGUAGE } from '../langs/index.js';
@@ -44,6 +44,7 @@ const ICON = {
   prev: '<path d="M6 5v14M19 5.5v13L9 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   next: '<path d="M18 5v14M5 5.5v13L15 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   pause: '<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
   ear: '<path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0M10 9.5a2 2 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 };
 const icon = (name, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${ICON[name]}</svg>`;
@@ -101,7 +102,7 @@ function startClock() { if (!activeSince) activeSince = Date.now(); }
 function stopClock() { if (activeSince) { S.addTime(Date.now() - activeSince); activeSince = null; } }
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopClock(); else if (studying()) startClock(); });
 setInterval(() => { if (activeSince) { stopClock(); startClock(); } }, 30000);
-const studying = () => /^#\/(session|practice|read\/|grammar\/)/.test(location.hash);
+const studying = () => /^#\/(session|practice|check|read\/|grammar\/)/.test(location.hash);
 
 // ---------------------------------------------------------------- router
 
@@ -116,6 +117,7 @@ const routes = [
   [/^#\/settings$/, viewSettings, 'settings'],
   [/^#\/session$/, viewSession, null],
   [/^#\/practice$/, viewPractice, null],
+  [/^#\/check$/, viewCheck, null],
   [/^#\/listen$/, viewHandsFree, null],
   [/^#\/listen\/(\w+)$/, viewListen, null],
 ];
@@ -352,7 +354,7 @@ function sessionFrame(inner, { label = '' } = {}) {
         <span class="left">${left}</span>
         <button class="icon-btn quiet-btn" data-action="quiet" aria-label="${cfg().quiet ? 'Turn sound on' : 'Quiet mode'}" title="${cfg().quiet ? 'Quiet mode is on' : 'Quiet mode'}">${icon(cfg().quiet ? 'mute' : 'sound', 18)}</button>
       </div>
-      ${label ? `<p class="kind">${session.practice ? 'Practice · ' : ''}${label}</p>` : ''}
+      ${label ? `<p class="kind">${session.check ? 'Quick check · ' : session.practice ? 'Practice · ' : ''}${label}</p>` : ''}
       <div class="stage">${inner}</div>
     </div>`;
 }
@@ -381,6 +383,7 @@ function showCard(c) {
   if (kind === 'produce') return showProduce(c);
   if (kind === 'sentence') return showSentence(c);
   if (kind === 'grammar') return showDrill(c);
+  if (kind === 'rule') return showRule(c);
   if (kind === 'listen') return showListenCard(c);
   if (kind === 'conjugate') return showConj(c);
   if (kind === 'glyph') return showGlyph(c);
@@ -437,6 +440,7 @@ function sessionDone() {
 /** "Keep going" options once the daily queue is empty. */
 function moreButtons() {
   const out = [];
+  if (S.canCheckAhead()) out.push(`<a class="btn wide" href="#/check">${icon('check', 18)} Ready for the next batch? Quick check</a>`);
   if (S.practiceCount()) out.push(`<a class="btn wide" href="#/practice">${icon('refresh', 18)} Practice what you know</a>`);
   if (S.pickNew()) out.push(`<button class="btn wide" data-action="learnmore">${icon('plus', 18)} Learn ${MORE_NEW} more</button>`);
   return out.join('');
@@ -460,7 +464,47 @@ function viewPractice() {
   return () => document.removeEventListener('keydown', onKey);
 }
 
+/** Optional check on today's new items; passing it opens the next batch. */
+function viewCheck() {
+  const queue = S.readyCheckQueue();
+  if (!queue.length) { location.hash = '#/today'; return; }
+  session = { practice: true, check: true, queue, total: queue.length, lastId: null, sinceNew: 0, done: 0, right: 0, startedAt: Date.now() };
+  nextInSession();
+  const onKey = (e) => {
+    if (e.key !== 'Enter' || e.target.tagName === 'INPUT') return;
+    const b = $('[data-default]');
+    if (b) { e.preventDefault(); b.click(); }
+  };
+  document.addEventListener('keydown', onKey);
+  return () => document.removeEventListener('keydown', onKey);
+}
+
+function checkDone() {
+  stopClock(); startClock();
+  const n = cfg().newPerDay;
+  const passed = session.total && session.right / session.total >= S.CHECK_PASS;
+  const need = Math.ceil(session.total * S.CHECK_PASS);
+  app.innerHTML = `
+    <div class="session done">
+      <div class="stage center">
+        <div class="seal">${icon(passed ? 'check' : 'refresh', 44)}</div>
+        <h1>${passed ? 'Ready for more' : 'Not quite yet'}</h1>
+        <p class="muted">${session.right} of ${session.total} right first time${passed ? '' : ` · ${need} needed`}</p>
+        ${passed
+          ? `<p>Today's words are sticking. You can start the next batch of ${n} now, or stop here and they'll be waiting tomorrow.</p>
+             <div class="more-row"><button class="btn primary big" data-default data-action="nextbatch">${icon('plus', 18)} Start the next batch</button></div>`
+          : `<p class="muted small">Give today's words a little longer to settle. A practice round helps, and you can take the check again any time.</p>
+             <div class="more-row">
+               <a class="btn wide" href="#/practice">${icon('refresh', 18)} Practice what you know</a>
+               <button class="btn wide" data-action="practiceagain">${icon('check', 18)} Try the check again</button>
+             </div>`}
+        <a class="btn ${passed ? 'ghost' : 'primary'} big" href="#/today">${passed ? 'Not now' : 'Done'}</a>
+      </div>
+    </div>`;
+}
+
 function practiceDone() {
+  if (session.check) return checkDone();
   stopClock(); startClock();
   const d = S.today();
   app.innerHTML = `
@@ -907,7 +951,7 @@ function showFormTeach(c) {
       <button class="word-big" data-action="say" data-text="${esc(f.plain)}"><span class="tl tl-big">${rubyHTML(f.segments, true)}</span></button>
       ${romanHTML(f.reading)}
       <p class="meaning">${esc(f.gloss)}</p>
-      ${lesson ? `<p class="muted small">From the lesson <b>${titleHTML(lesson.title)}</b></p>` : ''}
+      ${lesson ? `<p class="muted small">From the lesson <b>${titleHTML(lesson.title)}</b></p>${explainButton(lesson.id)}` : ''}
       ${ex ? exampleHTML(ex) : ''}
       <p class="muted small">Next you'll type it from the meaning.</p>
     </div>
@@ -948,7 +992,7 @@ function checkConj(form) {
   resultScreen({
     id, ok, given, retried: !!form.dataset.tried,
     right: `<span class="tl">${rubyHTML(f.segments)}</span> <span class="muted">${esc(romanize(f.reading))}</span>`,
-    extra: `<p class="muted small">${esc(w.plain)} → ${esc(f.gloss)}</p>${(() => { const n = PACK.input.note?.(raw, { ...w, plain: f.plain, reading: f.reading, anyGender: false }, ok); return n ? `<p class="note">${esc(n)}</p>` : ''; })()}${ex ? exampleHTML(ex) : ''}`,
+    extra: `<p class="muted small">${esc(w.plain)} → ${esc(f.gloss)}</p>${(() => { const n = PACK.input.note?.(raw, { ...w, plain: f.plain, reading: f.reading, anyGender: false }, ok); return n ? `<p class="note">${esc(n)}</p>` : ''; })()}${ex ? exampleHTML(ex) : ''}${f.lessons ? explainButton(f.lessons.find(S.lessonDone) || f.lessons[0]) : ''}`,
   });
 }
 
@@ -1300,9 +1344,66 @@ function checkDrill(el) {
     right: `<span class="tl sentence-sm">${lineHTML(d.tokens)}</span>`,
     extra: `<p class="muted small">${esc(d.en)}</p>
       ${d.note ? `<p class="note">${esc(d.note)}</p>` : ''}
-      <button class="btn ghost sm" data-action="say" data-text="${esc(d.text)}">${icon('play', 16)} Play</button>
+      <div class="row-btns">
+        <button class="btn ghost sm" data-action="say" data-text="${esc(d.text)}">${icon('play', 16)} Play</button>
+        ${explainButton(d.lesson)}
+      </div>
       <a class="muted small lesson-ref" href="#/grammar/${d.lesson}">Lesson: ${titleHTML(LESSON_BY_ID[d.lesson].title)}</a>`,
   });
+}
+
+// --- rule card: a question about the rule itself, not about one word or sentence
+
+function showRule(c) {
+  const r = RULE_BY_ID[c.id.slice(2)];
+  if (!r) { delete S.state.cards[c.id]; S.save(); return nextInSession(); }
+  const lesson = LESSON_BY_ID[r.lesson];
+  const order = r.choices.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const long = r.choices.some((x) => x.replace(/\*\*|\[[^\]]*\]/g, '').length > 14);
+  sessionFrame(`
+    <div class="flash drill rule">
+      <p class="rule-q">${proseHTML(r.q)}</p>
+      <div class="choices ${long ? 'stack' : ''}">
+        ${order.map((i) => `<button class="btn choice" data-action="pickrule" data-id="${esc(c.id)}" data-i="${i}">${proseHTML(r.choices[i])}</button>`).join('')}
+      </div>
+    </div>
+  `, { label: `Rule · ${titleText(lesson.title)}` });
+}
+
+function checkRule(el) {
+  const id = el.dataset.id;
+  const r = RULE_BY_ID[id.slice(2)];
+  const given = r.choices[+el.dataset.i];
+  const ok = given === r.answer;
+  resultScreen({
+    id, ok, given: given.replace(/\*\*/g, ''), override: false,
+    right: `<b>${proseHTML(r.answer)}</b>`,
+    extra: `<p class="muted small">${proseHTML(r.q)}</p>${r.why ? `<p class="note">${proseHTML(r.why)}</p>` : ''}
+      ${explainButton(r.lesson)}
+      <a class="muted small lesson-ref" href="#/grammar/${r.lesson}">Lesson: ${titleHTML(LESSON_BY_ID[r.lesson].title)}</a>`,
+  });
+}
+
+// --- "Explain more": a lesson's in-depth notes, in a sheet, from wherever its rule shows up
+
+function explainButton(lessonId) {
+  if (!LESSON_BY_ID[lessonId]) return '';
+  return `<button class="btn ghost sm explain-btn" data-action="explain" data-id="${esc(lessonId)}">${icon('bulb', 16)} Explain more</button>`;
+}
+
+function explainSheet(lessonId) {
+  const l = LESSON_BY_ID[lessonId];
+  if (!l) return;
+  const inLesson = location.hash === `#/grammar/${l.id}`;
+  openSheet(`
+    <div class="explain">
+      <p class="eyebrow">${l.more.length ? 'In depth' : 'Lesson'}</p>
+      <h2>${titleHTML(l.title)}</h2>
+      <div class="lesson">${blocksHTML(l.more.length ? l.more : l.body)}</div>
+      ${inLesson ? '' : `<a class="btn wide" href="#/grammar/${l.id}" data-action="openlesson" data-id="${l.id}">${icon('book', 18)} Open the lesson${session && /^#\/(session|practice|check)/.test(location.hash) ? ' (ends this session)' : ''}</a>`}
+      <button class="btn primary wide" data-action="closesheet">Close</button>
+    </div>`, { tall: true });
 }
 
 // ---------------------------------------------------------------- Grammar lessons
@@ -1341,41 +1442,51 @@ function viewGrammar() {
     </div>`;
 }
 
+/** Lesson text blocks: paragraphs, examples, tables, tips, and ## headings.
+ *  tappable: example words open the look-up sheet (on the lesson page only). */
+function blocksHTML(blocks, tappable = false) {
+  return blocks.map((b) => {
+    if (typeof b === 'string') return b.startsWith('## ') ? `<h3>${proseHTML(b.slice(3))}</h3>` : `<p>${proseHTML(b)}</p>`;
+    if (b.ex) {
+      const i = tappable ? lessonTokens.push(b.tokens) - 1 : -1;
+      const text = b.tokens.map((t) => t.plain).join(PACK.usesSpaces ? ' ' : '');
+      return `<div class="example">
+        <button class="icon-btn sm" data-action="say" data-text="${esc(text)}" aria-label="Play">${icon('play', 16)}</button>
+        <div><p class="tl">${lineHTML(b.tokens, tappable ? (j) => `data-action="ltok" data-i="${i}" data-t="${j}"` : undefined)}</p><p class="muted small">${esc(b.en)}</p></div>
+      </div>`;
+    }
+    if (b.table) {
+      // Cells hold target-language text with ruby; **bold** in a cell marks it as prose instead.
+      const cell = (c) => (c.includes('**') ? `<td>${proseHTML(c)}</td>` : `<td class="tl">${rubyHTML(parseRuby(c).segments)}</td>`);
+      return `<table class="gtable">${b.table.map((row, r) => `<tr>${row.map((c) => (r === 0 && b.head ? `<th>${proseHTML(c)}</th>` : cell(c))).join('')}</tr>`).join('')}</table>`;
+    }
+    if (b.tip) return `<p class="note">${proseHTML(b.tip)}</p>`;
+    return '';
+  }).join('');
+}
+
 function viewLesson(id) {
   const l = LESSON_BY_ID[id];
   if (!l) { location.hash = '#/grammar'; return; }
   const story = STORY_BY_ID[l.story];
   const done = S.lessonDone(l.id);
   lessonTokens = [];
-  const body = l.body.map((b) => {
-    if (typeof b === 'string') return `<p>${proseHTML(b)}</p>`;
-    if (b.ex) {
-      const i = lessonTokens.push(b.tokens) - 1;
-      const text = b.tokens.map((t) => t.plain).join(PACK.usesSpaces ? ' ' : '');
-      return `<div class="example">
-        <button class="icon-btn sm" data-action="say" data-text="${esc(text)}" aria-label="Play">${icon('play', 16)}</button>
-        <div><p class="tl">${lineHTML(b.tokens, (j) => `data-action="ltok" data-i="${i}" data-t="${j}"`)}</p><p class="muted small">${esc(b.en)}</p></div>
-      </div>`;
-    }
-    if (b.table) {
-      return `<table class="gtable">${b.table.map((row, r) => `<tr>${row.map((cell) => (r === 0 && b.head ? `<th>${proseHTML(cell)}</th>` : `<td class="tl">${rubyHTML(parseRuby(cell).segments)}</td>`)).join('')}</tr>`).join('')}</table>`;
-    }
-    if (b.tip) return `<p class="note">${proseHTML(b.tip)}</p>`;
-    return '';
-  }).join('');
+  const body = blocksHTML(l.body, true);
+  const nCards = l.drills.length + l.rules.length;
   app.innerHTML = `
     <header class="top reader-top">
       <a class="icon-btn" href="#/grammar" aria-label="Back">${icon('back')}</a>
       <div class="grow"><p class="eyebrow">Grammar</p><h1>${titleHTML(l.title)}</h1>${l.summary ? `<p class="muted">${esc(l.summary)}</p>` : ''}</div>
     </header>
     <article class="lesson">${body}</article>
+    ${l.more.length ? `<details class="card deeper"><summary>${icon('bulb', 18)} In depth <span class="muted small">how it works, exceptions, common mistakes</span></summary><div class="lesson">${blocksHTML(l.more, true)}</div></details>` : ''}
     ${story ? `<a class="card lesson-link" href="#/read/${story.id}">${icon('book', 18)}<span class="grow">See it in a story: <b class="tl">${lineHTML(story.titleTokens)}</b></span>${coverageBadge(S.storyCoverage(story))}</a>` : ''}
     <div class="reader-end">
-      <p class="muted small">${l.drills.length} practice cards: pick the word that fits the gap.</p>
+      <p class="muted small">${nCards} practice cards: ${l.drills.length} where you pick the word that fits the gap${l.rules.length ? `, and ${l.rules.length} that check the rule itself` : ''}.</p>
       ${done
         ? `<p class="done-msg">${icon('check', 18)} Done. Its cards are in your reviews.</p>
            <button class="btn wide" data-action="lessonpractice" data-id="${l.id}">${icon('refresh', 18)} Practise these now</button>`
-        : `<button class="btn primary big" data-action="lessondone" data-id="${l.id}">Add ${l.drills.length} cards to my reviews</button>
+        : `<button class="btn primary big" data-action="lessondone" data-id="${l.id}">Add ${nCards} cards to my reviews</button>
            <button class="btn wide" data-action="lessonpractice" data-id="${l.id}">${icon('refresh', 18)} Add them and practise now</button>`}
     </div>`;
 }
@@ -1460,6 +1571,7 @@ function showTokenSheet(t) {
       </div>
       <p class="meaning">${esc(t.formGloss || w.en)}</p>
       ${t.form && t.formGloss !== w.en ? `<p class="muted small">Form of ${wordHTML(w)}: ${esc(w.en)}</p>` : `<p class="muted small">${t.form ? `${wordHTML(w)} · ` : ''}${esc(w.pos)}</p>`}
+      ${(() => { const ls = t.form && drillForms(w).find((x) => x.plain === t.form)?.lessons; return ls ? explainButton(ls.find(S.lessonDone) || ls[0]) : ''; })()}
       ${learned
         ? `<p class="muted small">${icon('check', 14)} In your deck</p>`
         : S.wordEligible(w)
@@ -1472,7 +1584,8 @@ function showTokenSheet(t) {
       <div class="sheet-head"><button class="word-big sm" data-action="say" data-text="${esc(t.plain)}">${esc(t.plain)}</button>${g.roman ? `<p class="roman">${esc(g.roman)}</p>` : ''}</div>
       <p class="meaning">${esc(g.en)}</p>
       ${g.note ? `<p class="muted">${esc(g.note)}</p>` : ''}
-      <p class="badge">grammar</p>`;
+      <p class="badge">grammar</p>
+      ${GRAMMAR_LESSON[g.id] ? explainButton(GRAMMAR_LESSON[g.id]) : ''}`;
   } else if (t.kind === 'name') {
     body = `<div class="sheet-head"><button class="word-big sm" data-action="say" data-text="${esc(t.plain)}">${esc(t.plain)}</button>${romanHTML(t.reading)}</div><p class="meaning">a name</p>`;
   } else if (t.kind === 'gloss') {
@@ -1482,11 +1595,11 @@ function showTokenSheet(t) {
   speak(t.plain, { rate: cfg().rate });
 }
 
-function openSheet(html) {
+function openSheet(html, { tall = false } = {}) {
   closeSheet();
   const el = document.createElement('div');
   el.className = 'sheet-wrap';
-  el.innerHTML = `<div class="scrim" data-action="closesheet"></div><div class="sheet" role="dialog">${html}</div>`;
+  el.innerHTML = `<div class="scrim" data-action="closesheet"></div><div class="sheet${tall ? ' tall' : ''}" role="dialog">${html}</div>`;
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('open'));
 }
@@ -1722,6 +1835,9 @@ const actions = {
   buildundo: (el) => { build.picked.splice(+el.dataset.k, 1); renderBuild(); },
   buildcheck: () => checkBuild(),
   pick: (el) => checkDrill(el),
+  pickrule: (el) => checkRule(el),
+  explain: (el) => explainSheet(el.dataset.id),
+  openlesson: (el) => { closeSheet(); location.hash = `#/grammar/${el.dataset.id}`; },
   ltok: (el) => showTokenSheet(lessonTokens[+el.dataset.i][+el.dataset.t]),
   lessondone: (el) => {
     const n = S.completeLesson(el.dataset.id);
@@ -1730,7 +1846,7 @@ const actions = {
   },
   lessonpractice: (el) => {
     S.completeLesson(el.dataset.id);
-    pendingPractice = LESSON_BY_ID[el.dataset.id].drills.map((d) => S.drillCardId(d.id));
+    pendingPractice = S.lessonCardIds(LESSON_BY_ID[el.dataset.id]);
     location.hash = '#/practice';
   },
   rate: (el) => finishCard(el.dataset.id, Number(el.dataset.r)),
@@ -1739,6 +1855,11 @@ const actions = {
     if (location.hash === '#/session') route(); else location.hash = '#/session';
   },
   practiceagain: () => route(),
+  nextbatch: () => {
+    S.unlockNextBatch();
+    toast(`${cfg().newPerDay} more new items unlocked for today`);
+    location.hash = '#/session';
+  },
   tok: (el) => {
     const s = STORY_BY_ID[el.dataset.s];
     showTokenSheet(s.parsed[+el.dataset.l].tokens[+el.dataset.t]);

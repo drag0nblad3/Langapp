@@ -8,6 +8,7 @@ import dailyLife from './content/02-daily-life.js';
 import routines from './content/03-routines.js';
 import people from './content/04-people.js';
 import travel from './content/05-travel.js';
+import lessonExtras from './rules.js';
 
 export default {
   code: 'ja',
@@ -92,6 +93,9 @@ export default {
 
   // Content packs, in teaching order. Add new packs to the end of this list.
   content: [foundations, dailyLife, routines, people, travel],
+
+  // Rule cards and in-depth notes for published lessons (see rules.js).
+  lessonExtras,
 
   ui: {
     welcome: 'ようこそ',

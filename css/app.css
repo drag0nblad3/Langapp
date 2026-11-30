@@ -325,6 +325,25 @@ b.good, b.ok, b.hard { padding: 1px 6px; border-radius: 6px; }
 .sentence-sm { font-size: 1.2rem; }
 .lesson-ref { display: block; margin-top: 10px; }
 
+/* rule cards and "Explain more" */
+.rule-q { font-size: 1.15rem; line-height: 1.5; margin: 0; text-align: center; }
+.rule-q b.tl { font-weight: 700; }
+.drill .choices.stack { grid-template-columns: 1fr; }
+.rule .choice { font-size: 1.02rem; padding: 10px 14px; line-height: 1.35; }
+.rule .choice b.tl { font-size: 1.1rem; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.explain-btn { margin-top: 10px; }
+.row-btns .explain-btn { margin-top: 0; }
+.sheet.tall { max-height: 88vh; overflow-y: auto; text-align: left; overscroll-behavior: contain; }
+.explain h2 { margin: 0 0 12px; }
+.explain .btn.wide { width: 100%; }
+.lesson h3 { font-size: 1rem; margin: 18px 0 8px; }
+.lesson h3:first-child { margin-top: 0; }
+.deeper { margin: 4px 0 14px; }
+.deeper > summary { gap: 8px; justify-content: flex-start !important; flex-wrap: wrap; }
+.deeper > summary::after { margin-left: auto; }
+.deeper > summary svg { flex: none; color: var(--accent); }
+
 /* backup reminder */
 .backup-card { border-color: var(--learning); background: var(--ok-soft); }
 .backup-card p { margin: 0 0 10px; }

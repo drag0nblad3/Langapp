@@ -70,7 +70,7 @@ export function addTime(ms) {
 // ---- card helpers -------------------------------------------------------
 
 export function cardKind(id) {
-  return { k: 'letter', r: 'recognize', p: 'produce', s: 'sentence', g: 'grammar', l: 'listen', c: 'conjugate', h: 'glyph', a: 'hear', b: 'build' }[id[0]];
+  return { k: 'letter', r: 'recognize', p: 'produce', s: 'sentence', g: 'grammar', l: 'listen', c: 'conjugate', h: 'glyph', a: 'hear', b: 'build', u: 'rule' }[id[0]];
 }
 export const letterCardId = (kana) => `k:${kana}`;
 export const recogId = (wordId) => `r:${wordId}`;
@@ -82,6 +82,7 @@ export const conjId = (wordId, form) => `c:${wordId}:${form}`;
 export const glyphId = (char) => `h:${char}`;
 export const hearId = (wordId) => `a:${wordId}`;
 export const buildId = (storyId, line) => `b:${storyId}:${line}`;
+export const ruleCardId = (ruleId) => `u:${ruleId}`;
 
 /** Word cards that can turn into leeches: meaning, say it, hear it. */
 const LEECH_KINDS = ['r', 'p', 'a'];
@@ -105,7 +106,7 @@ export function introduce(id, { countNew = true } = {}) {
   review(c, Rating.Hard, Date.now()); // enter learning at step 0
   c.reps = 0;
   state.cards[id] = c;
-  if (countNew) today().newCount += 1;
+  if (countNew) { const d = today(); d.newCount += 1; (d.newIds ||= []).push(id); }
   save();
   return c;
 }
@@ -152,6 +153,38 @@ export function addExtraNew(n) {
   save();
 }
 
+// ---- next batch early ---------------------------------------------------
+// Once today's new items are used up you can take a short, optional check on
+// them. Pass it and the next full batch opens today instead of tomorrow.
+
+export const CHECK_PASS = 0.8;
+const CHECK_MIN = 5;
+
+/** Offer the check when today's batch is finished and there is more to learn. */
+export function canCheckAhead() {
+  const d = today();
+  return newBudget() === 0 && d.newCount > 0 && !!pickNew();
+}
+
+/** Cards for the check: what you learned today, topped up with weak known cards. */
+export function readyCheckQueue(size = 10, now = Date.now()) {
+  const ids = [...new Set(today().newIds || [])].filter((id) => state.cards[id]);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const pick = ids.slice(0, size);
+  if (pick.length < CHECK_MIN) {
+    for (const id of practiceQueue(size, now)) { if (pick.length >= CHECK_MIN) break; if (!pick.includes(id)) pick.push(id); }
+  }
+  return pick;
+}
+
+/** Open another full day's worth of new items. */
+export function unlockNextBatch() {
+  addExtraNew(state.settings.newPerDay);
+  const d = today();
+  d.batches = (d.batches || 0) + 1;
+  save();
+}
+
 /** Characters (kanji) open up once you have started a word that uses them. */
 const GLYPHS_PER_DAY = 3;
 function nextGlyph() {
@@ -189,6 +222,7 @@ const LISTEN_PER_DAY = 3;
 const CONJ_PER_DAY = 4;
 const HEAR_PER_DAY = 4;
 const BUILD_PER_DAY = 3;
+const RULES_PER_DAY = 3; // rule cards for lessons finished before rule cards existed
 const BUILD_MIN = 3; // words in a sentence to build
 const BUILD_MAX = 10;
 
@@ -276,6 +310,18 @@ export function addDailyExtras() {
       d.buildAdded = (d.buildAdded || 0) + 1;
       changed = true;
     });
+  }
+  // Rule cards of lessons you finished before they were written, a few a day.
+  for (const l of LESSON_LIST) {
+    if ((d.rulesAdded || 0) >= RULES_PER_DAY) break;
+    if (!lessonDone(l.id)) continue;
+    for (const r of l.rules) {
+      if ((d.rulesAdded || 0) >= RULES_PER_DAY) break;
+      if (state.cards[ruleCardId(r.id)]) continue;
+      introduce(ruleCardId(r.id), { countNew: false });
+      d.rulesAdded = (d.rulesAdded || 0) + 1;
+      changed = true;
+    }
   }
   if (changed) save();
 }
@@ -482,9 +528,14 @@ export function completeLesson(id) {
   if (!lesson) return 0;
   (state.lessons ||= {})[id] = { done: Date.now() };
   let added = 0;
-  for (const d of lesson.drills) {
-    if (!state.cards[drillCardId(d.id)]) { introduce(drillCardId(d.id), { countNew: false }); added++; }
+  for (const id of lessonCardIds(lesson)) {
+    if (!state.cards[id]) { introduce(id, { countNew: false }); added++; }
   }
   save();
   return added;
+}
+
+/** A lesson's practice cards: its fill-in drills, then its rule cards. */
+export function lessonCardIds(lesson) {
+  return [...lesson.drills.map((d) => drillCardId(d.id)), ...lesson.rules.map((r) => ruleCardId(r.id))];
 }

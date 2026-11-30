@@ -130,6 +130,29 @@ for (const l of C.LESSON_LIST) {
   }
 }
 
+// ---- rule cards and in-depth notes (lessonExtras or a lesson's own rules / more)
+dupes(C.LESSON_LIST.flatMap((l) => l.rules.map((r) => r.id)), 'rule');
+for (const id of Object.keys(pack.lessonExtras || {})) if (!C.LESSON_BY_ID[id]) err(`lessonExtras has notes for lesson "${id}", which doesn't exist`);
+for (const l of C.LESSON_LIST) {
+  if (!l.rules.length) warn(`Lesson "${l.id}" has no rule cards`);
+  if (!l.more.length) warn(`Lesson "${l.id}" has no in-depth notes (Explain more shows the lesson itself)`);
+  for (const b of l.more) {
+    if (b.ex) {
+      if (!b.en) err(`Lesson "${l.id}" in-depth example "${b.ex}" has no translation`);
+      for (const t of b.tokens) if (t.kind === 'unknown') err(`Lesson "${l.id}" in-depth example: "${t.raw}" doesn't match any word, form or grammar entry`);
+    }
+  }
+  for (const g of l.grammar) if (!C.GRAMMAR_BY_ID[g]) err(`Lesson "${l.id}" links grammar entry "${g}", which doesn't exist`);
+  for (const r of l.rules) {
+    if (!/^[a-z0-9-]+$/.test(r.id)) err(`Rule id "${r.id}" should be lowercase letters, digits and dashes`);
+    if (!r.q) err(`Rule "${r.id}" has no question`);
+    const choices = new Set(r.choices || []);
+    if (choices.size < 2 || choices.size !== (r.choices || []).length) err(`Rule "${r.id}" needs at least two different choices`);
+    if (!choices.has(r.answer)) err(`Rule "${r.id}": the answer "${r.answer}" isn't among its choices`);
+    if (!r.why) warn(`Rule "${r.id}" has no "why" (shown after answering)`);
+  }
+}
+
 // ---- characters (kanji) and conjugation cards
 dupes(C.GLYPHS.map((g) => g.char), 'kanji');
 for (const g of C.GLYPHS) {
@@ -169,6 +192,7 @@ const current = {
   stories: Object.fromEntries(C.STORY_LIST.map((s) => [s.id, s.parsed.map((l) => l.text)])),
   lessons: C.LESSON_LIST.map((l) => l.id),
   drills: C.LESSON_LIST.flatMap((l) => l.drills.map((d) => d.id)),
+  rules: C.LESSON_LIST.flatMap((l) => l.rules.map((r) => r.id)),
   glyphs: C.GLYPHS.map((g) => g.char),
 };
 if (existsSync(lockPath)) {
@@ -178,6 +202,7 @@ if (existsSync(lockPath)) {
   for (const id of lock.lessons || []) if (!current.lessons.includes(id)) err(`Published lesson "${id}" was removed or renamed (learners' progress points to it)`);
   for (const ch of lock.glyphs || []) if (!current.glyphs.includes(ch)) err(`Published kanji "${ch}" was removed (learners' cards point to it)`);
   for (const id of lock.drills || []) if (!current.drills.includes(id)) err(`Published drill "${id}" was removed or renamed (learners' practice cards point to it)`);
+  for (const id of lock.rules || []) if (!current.rules.includes(id)) err(`Published rule "${id}" was removed or renamed (learners' rule cards point to it)`);
   for (const [sid, lines] of Object.entries(lock.stories)) {
     const now = current.stories[sid];
     if (!now) { err(`Published story "${sid}" was removed or renamed`); continue; }
@@ -211,7 +236,7 @@ if (progressFile) {
 }
 
 // ---- output
-console.log(`${pack.name} (${pack.code}): ${pack.content.length} content pack(s), ${C.LETTERS.length} letters, ${C.WORDS.length} words, ${allGrammar.length} grammar entries, ${C.STORY_LIST.length} stories, ${C.LESSON_LIST.length} grammar lessons\n`);
+console.log(`${pack.name} (${pack.code}): ${pack.content.length} content pack(s), ${C.LETTERS.length} letters, ${C.WORDS.length} words, ${allGrammar.length} grammar entries, ${C.STORY_LIST.length} stories, ${C.LESSON_LIST.length} grammar lessons, ${C.LESSON_LIST.reduce((a, l) => a + l.rules.length, 0)} rule cards\n`);
 console.log('Stories ("90% known after" = words a learner must have started, in vocab order):');
 for (const r of report) {
   console.log(`  ${r.id.padEnd(6)} ${r.title.padEnd(14)} ${String(r.lines).padStart(2)} lines  90% known after ${String(r.readableAt).padStart(3)} words  ${String(r.newWords.length).padStart(2)} words not in earlier stories  ${r.glosses} one-off glosses`);
@@ -230,6 +255,7 @@ if (updateLock) {
     lessons: [...new Set([...(prev.lessons || []), ...current.lessons])],
     drills: [...new Set([...(prev.drills || []), ...current.drills])],
     glyphs: [...new Set([...(prev.glyphs || []), ...current.glyphs])],
+    rules: [...new Set([...(prev.rules || []), ...current.rules])],
     stories: { ...current.stories, ...Object.fromEntries(Object.entries(prev.stories).filter(([k]) => !current.stories[k])) },
   };
   writeFileSync(lockPath, `${JSON.stringify(merged, null, 1)}\n`);

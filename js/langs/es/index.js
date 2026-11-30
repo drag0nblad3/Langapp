@@ -5,6 +5,7 @@ import routines from './content/03-routines.js';
 import people from './content/04-people.js';
 import travel from './content/05-travel.js';
 import home from './content/06-home.js';
+import lessonExtras from './rules.js';
 
 const ARTICLE = /^(el|la|los|las|un|una)\s+/;
 const stripAccents = (s) => s.normalize('NFD').replace(/[̀-́̈]/g, '').normalize('NFC');
@@ -79,6 +80,9 @@ export default {
   },
 
   content: [basics, dailyLife, routines, people, travel, home],
+
+  // Rule cards and in-depth notes for published lessons (see rules.js).
+  lessonExtras,
 
   ui: {
     welcome: '¡Bienvenido!',
